@@ -443,10 +443,10 @@ end
 
 -- ================== BOTOES MOBILE (SEGURAR) ==================
 local ID_ICONE     = 1949   -- imagem do botao
-local TAMANHO      = 80     -- tamanho de cada botao
+local TAMANHO      = 50     -- tamanho de cada botao
 local ESPACO       = 12     -- espaco entre os dois
 local MARGEM_ESQ   = 320    -- distancia da borda esquerda da tela
-local MARGEM_BAIXO = 100    -- distancia da borda de baixo (acima da barra de atalhos)
+local MARGEM_BAIXO = 50    -- distancia da borda de baixo (acima da barra de atalhos)
 
 local teclaAtiva = nil      -- "F3" / "F4" enquanto estiver segurando
 

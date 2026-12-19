@@ -240,4 +240,329 @@ say("!transformar");
 
 end);
 
-Separa os blocos dessas macros bonitinho e com descrição
+setDefaultTab("Romani")
+-- =========================================================
+-- [MACRO] AUTO !FRAGS / !PVP OFF
+-- =========================================================
+do
+    local stopPvp
+    local lastAlarm
+
+    onTextMessage(function(mode, text)
+        if text:lower():find('was not justified') then
+            stopPvp = nil
+        end
+        if not text:match("atualmente tem %d+ frags no dia") then return end
+        local numbersOnMessage = {}
+        for _, token in ipairs(text:split(" ")) do
+            local asNumber = tonumber(token)
+            if asNumber ~= nil then
+                table.insert(numbersOnMessage, asNumber)
+            end
+        end
+        stopPvp = false
+        local maximumFrags = {6, 14, 30}
+        for index, currentFrag in ipairs(numbersOnMessage) do
+            if currentFrag >= maximumFrags[index] then
+                stopPvp = true
+                break
+            end
+        end
+        say(tr("!pvp %s", stopPvp and "off" or "on"))
+    end)
+
+    macro(1000, function()
+        if stopPvp == nil then
+            say("!frags")
+            return
+        end
+        if stopPvp == true then
+            if (lastAlarm or 0) < os.time() then
+                playSound("/sounds/alarm.ogg")
+                lastAlarm = os.time() + 15
+            end
+            say("!pvp off")
+        end
+    end)
+end
+
+
+-- =========================================================
+-- [MACRO] ANTI-RED (ABA CAVE)
+-- =========================================================
+do
+    setDefaultTab('Cave')
+    local function Combo()
+        if not g_game.isAttacking() then return false end
+        say(storage.magiaantired)
+    end
+    local timeArea
+    local MonstersCount
+
+    macro(1, 'Anti-Red', function()
+        MonstersCount = 0
+        for _, x in ipairs(getSpectators(true)) do
+            local checkPosz = math.abs(x:getPosition().z - player:getPosition().z)
+            if checkPosz <= 3 then
+                if (x:isPlayer() and x ~= player and x:getEmblem() ~= 1 and x:getShield() < 3) or player:getSkull() >= 3 then
+                    timeArea = now + 30
+                elseif checkPosz == 0 and x:isMonster() and getDistanceBetween(x:getPosition(), player:getPosition()) <= 2 then
+                    MonstersCount = MonstersCount + 1
+                end
+            end
+        end
+        if MonstersCount > 1 and (not timeArea or timeArea < now) then
+            say(storage.antiredarea)
+        else
+            Combo()
+        end
+    end)
+    addTextEdit("ManatrainText", storage.magiaantired or "magia target", function(widget, text)
+        storage.magiaantired = text
+    end)
+    addTextEdit("ManatrainTextArea", storage.antiredarea or "magia area", function(widget, text)
+        storage.antiredarea = text
+    end)
+end
+
+-- =========================================================
+-- [MACRO] ATTACK-TARGET (ABA OTHERS)
+-- =========================================================
+do
+    local function doAttack(target)
+        if not target or not g_game.getLocalPlayer() then return end
+        if not g_game.canPerformGameAction() or target:getId() == g_game.getLocalPlayer():getId() then return end
+        if g_game.getFollowingCreature() and g_game.getFollowingCreature():getId() == target:getId() then
+            g_game.cancelFollow()
+        end
+        if g_game.getAttackingCreature() and g_game.getAttackingCreature():getId() == target:getId() then
+            g_game.cancelAttack()
+            local message = OutputMessage.create()
+            message:addU8(0xBE)
+            message:addU32(target:getId())
+            g_game.getProtocolGame():send(message)
+        else
+            g_game.attack(target)
+            local message = OutputMessage.create()
+            message:addU8(0xF4)
+            message:addU32(target:getId())
+            g_game.getProtocolGame():send(message)
+        end
+    end
+
+    local AtkTarget = {
+        targetId = nil,
+        MESSAGE_NOT_SHOOTING_SKILLS = {
+            'you can only use it on creatures.',
+            'pode usar isso em criaturas.',
+        },
+        lastCast = 0,
+        lastRecast = 0,
+    }
+
+    macro(1, function()
+        local target = g_game.getAttackingCreature()
+        if target and (not AtkTarget.targetId or target:getId() ~= AtkTarget.targetId) then
+            AtkTarget.targetId = target:getId()
+        end
+    end)
+
+    setDefaultTab('main')
+    macro(200, 'Attack-Target', function()
+        if isInPz() or not AtkTarget.targetId or g_game.isAttacking() or AtkTarget.lastCast >= now then return end
+        for _, creature in pairs(getSpectators()) do
+            if creature:isPlayer() and creature:getId() == AtkTarget.targetId then
+                doAttack(creature)
+                AtkTarget.lastCast = now + 20
+            end
+        end
+    end)
+
+    onKeyDown(function(key)
+        if key == 'Escape' then
+            local target = g_game.getAttackingCreature()
+            if not target or target:getId() == AtkTarget.targetId then
+                g_game.cancelAttackAndFollow()
+                AtkTarget.targetId = nil
+            end
+        end
+    end)
+
+    onTextMessage(function(mode, text)
+        text = text:lower()
+        if AtkTarget.lastRecast >= now then return end
+        for _, message in ipairs(AtkTarget.MESSAGE_NOT_SHOOTING_SKILLS) do
+            if text:find(message) and g_game.isAttacking() and AtkTarget.targetId then
+                g_game.cancelAttack()
+                AtkTarget.lastRecast = now + 20
+            end
+        end
+    end)
+end
+
+
+-- =========================================================
+-- [MACRO] AUTO JOIN PARTY
+-- =========================================================
+do
+    macro(100, function()
+        for _, spec in ipairs(getSpectators()) do
+            if spec:getShield() == 1 then
+                g_game.partyJoin(spec:getId())
+                return
+            end
+        end
+    end)
+
+    macro(100, function()
+        local s = player:getShield()
+        if s == 3 or s == 5 or s == 7 or s == 9 then return end
+        for _, pla in ipairs(getSpectators(posz())) do
+            if pla:isPlayer() and pla:getEmblem() == 1 and pla:isPartyLeader() then
+                g_game.partyJoin(pla:getId())
+            end
+        end
+    end)
+end
+
+
+-- =========================================================
+-- [MACRO] AUTO CURA (ITEM 3587)
+-- =========================================================
+do
+    macro(50, function()
+        if not modules.corelib.g_keyboard.areKeysPressed('F1') and hppercent() <= 68 then
+            usewith(3587, player)
+            delay(100)
+        end
+    end)
+    macro(50, function()
+        if not modules.corelib.g_keyboard.areKeysPressed('F1') and hasManaShield() and player:getMana() <= 20 then
+            usewith(3587, player)
+            delay(100)
+        end
+    end)
+end
+
+
+-- =========================================================
+-- [MACRO] PEDRA REVIVER (ID 3062)
+-- =========================================================
+do
+    local healthId = 3062
+    local healthPercent = 30
+    macro(200, "Pedra Reviver", function()
+        if hppercent() <= healthPercent then
+            usewith(healthId, player)
+        end
+    end)
+end
+
+-- =========================================================
+-- [MACRO] ENEMY (ÍCONE)
+-- =========================================================
+do
+    local EnemyIcon = addIcon("Enemy", { item = 7657, text = "Enemy" }, macro(1, function()
+        local attcked = g_game.getAttackingCreature()
+        local analiseHP1 = 100
+        local analiseCID1 = nil
+        for _, pla in ipairs(getSpectators(posz())) do
+            if not attcked or attcked:isMonster() or (attcked:isPlayer() and pla:getHealthPercent() <= attcked:getHealthPercent() * 0.6) then
+                if pla:isPlayer() and pla:getEmblem() ~= 1 and pla:getShield() <= 2 and pla:getHealthPercent() <= analiseHP1 then
+                    analiseHP1 = pla:getHealthPercent()
+                    analiseCID1 = getCreatureById(pla:getId())
+                end
+            end
+        end
+        if analiseCID1 ~= nil then
+            g_game.attack(analiseCID1)
+        end
+    end))
+    EnemyIcon:breakAnchors()
+    EnemyIcon:move(150, 260)
+end
+
+-- =========================================================
+-- [MACRO] ENEMY ALL (FOCO POR PRIORIDADE)
+-- =========================================================
+do
+	setDefaultTab('main')
+    local focos = {
+        {'Rubinho Barrichello'},
+        {'DanielAuregliett'},
+        {'IgorKarkaroff', 'JaoTIpoPIRANHA'},
+        {'HAFIKI', 'GLEISSAOTANKDEGUERRA', ' HASHIRAMAcarniceiro'}
+    }
+    macro(100, "Enemy All", function()
+        local attcked = g_game.getAttackingCreature()
+        local spectators = getSpectators(posz())
+        for _, lista in ipairs(focos) do
+            for _, pla in ipairs(spectators) do
+                if not attcked or attcked:isMonster() or (attcked:isPlayer() and pla:getHealthPercent() <= attcked:getHealthPercent() * 0.6) then
+                    if pla:isPlayer() and pla:getEmblem() ~= 1 and pla:getShield() <= 2 and table.find(lista, pla:getName()) then
+                        g_game.attack(pla)
+                        return
+                    end
+                end
+            end
+        end
+        local analiseHP2 = 100
+        local analiseCID2 = nil
+        for _, pla in ipairs(spectators) do
+            if not attcked or attcked:isMonster() or (attcked:isPlayer() and pla:getHealthPercent() <= attcked:getHealthPercent() * 0.6) then
+                if pla:isPlayer() and pla:getEmblem() ~= 1 and pla:getShield() <= 2 and pla:getHealthPercent() <= analiseHP2 then
+                    analiseHP2 = pla:getHealthPercent()
+                    analiseCID2 = getCreatureById(pla:getId())
+                end
+            end
+        end
+        if analiseCID2 ~= nil then
+            g_game.attack(analiseCID2)
+        end
+    end)
+end
+
+-- =========================================================
+-- [MACRO] YELLOW SKULL% / WHITE SKULL PK% / WHITE SKULL ALL
+-- =========================================================
+do
+	setDefaultTab('main')
+    macro(200, "Yellow Skull%", function()
+        for _, pla in ipairs(getSpectators(posz())) do
+            local attacked = g_game.getAttackingCreature()
+            if not attacked or attacked:isMonster() or (attacked:isPlayer() and pla:getHealthPercent() < attacked:getHealthPercent() * 0.6) then
+                if pla:isPlayer() and pla ~= player and pla:getHealthPercent() < 90 and pla:getEmblem() ~= 1 and pla:getSkull() == 1 and pla:getShield() <= 2 then
+                    g_game.attack(pla)
+                end
+            end
+        end
+        delay(100)
+    end)
+
+    macro(200, "White Skull PK%", function()
+        for _, pla in ipairs(getSpectators(posz())) do
+            local attacked = g_game.getAttackingCreature()
+            if not attacked or attacked:isMonster() or (attacked:isPlayer() and pla:getHealthPercent() < attacked:getHealthPercent() * 0.6) then
+                if pla:isPlayer() and pla ~= player and pla:getHealthPercent() < 85 and pla:getEmblem() ~= 1 and pla:getSkull() == 3 and pla:getShield() <= 2 then
+                    g_game.attack(pla)
+                end
+            end
+        end
+        delay(100)
+    end)
+
+    macro(200, "White Skull All", function()
+        for _, pla in ipairs(getSpectators(posz())) do
+            local attacked = g_game.getAttackingCreature()
+            if not attacked or attacked:isMonster() or (attacked:isPlayer() and pla:getHealthPercent() < attacked:getHealthPercent() * 0.6) then
+                if pla:isPlayer() and pla ~= player and pla:getEmblem() ~= 1 and pla:getSkull() == 3 and pla:getShield() <= 2 then
+                    g_game.attack(pla)
+                end
+            end
+        end
+        delay(100)
+    end)
+end
+
+
+

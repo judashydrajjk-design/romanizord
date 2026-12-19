@@ -79,6 +79,7 @@ os = os or modules.os
 -- ============================================================
 -- CONFIGURACAO
 -- ============================================================
+setDefaultTab("Romani")
 local MULTIPLE_COUNT   = 3      -- quantidade de usos do "Multiple"
 local PLAYER_HP_BONUS  = 7      -- % somado ao limite de vida por player na tela
 local INTERVALO_COMBO  = 300    -- ms minimos entre tentativas da mesma magia de combo

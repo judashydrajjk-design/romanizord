@@ -1,3 +1,23 @@
+local base = "https://raw.githubusercontent.com/judashydrajjk-design/romanizord/main/"
+
+local function carregar(arquivo)
+  modules.corelib.HTTP.get(base .. arquivo, function(script, err)
+    if err then
+      print("Erro ao carregar " .. arquivo .. ": " .. tostring(err))
+      return
+    end
+    local fn, erro = loadstring(script)
+    if not fn then
+      print("Erro no script " .. arquivo .. ": " .. tostring(erro))
+      return
+    end
+    fn()
+  end)
+end
+
+carregar("Tools.lua")
+carregar("Travel.lua")
+
 setDefaultTab("tools")
 -- =========================================================
 -- [MACRO] AUTO REGENERATION

@@ -1,95 +1,72 @@
--- =========================================================
--- [MACRO] FOLLOW ATTACK (SHUNKA + TELEPORT)
--- =========================================================
-do
-    local afCharacterName = g_game.getCharacterName()
-    local afIcon
-    local afNextFollow = 0
-    local afNextSpellAttempt = 0
-    local afTeleportDelay = 3000
+if _G.ROMANI_AUTO_LOADER_RUNNING then return end
+_G.ROMANI_AUTO_LOADER_RUNNING = true
 
-    storage.cooldowns = storage.cooldowns or {}
-    storage.cooldowns[afCharacterName] = storage.cooldowns[afCharacterName] or {}
-    local afCooldowns = storage.cooldowns[afCharacterName]
-    afCooldowns.teleport = afCooldowns.teleport or 0
-    afCooldowns.shunkanido = afCooldowns.shunkanido or 0
+local REPO_OWNER = 'judashydrajjk-design'
+local REPO_NAME  = 'romanizord'
+local BRANCH     = 'main'
+local API_URL    = string.format('https://api.github.com/repos/%s/%s/contents?ref=%s', REPO_OWNER, REPO_NAME, BRANCH)
+local RAW_BASE   = string.format('https://raw.githubusercontent.com/%s/%s/refs/heads/%s/', REPO_OWNER, REPO_NAME, BRANCH)
 
-    local afFollowMacro = macro(50, function(self)
-        local enabled = self:isOn()
-        if afIcon then
-            afIcon:setColor(enabled and "#00FF00" or "#FF0000")
-        end
-        if not enabled then
-            g_game.setChaseMode(0)
-            return
-        end
-        g_game.setChaseMode(1)
-        local target = g_game.getAttackingCreature()
-        if not target or not target:isPlayer() then return end
-        local playerPos = player:getPosition()
-        local targetPos = target:getPosition()
-        if not playerPos or not targetPos then return end
-        local distance = getDistanceBetween(playerPos, targetPos)
-        if distance > 1 and afNextFollow < now then
-            g_game.follow(target)
-            g_game.attack(target)
-            afNextFollow = now + 300
-        end
-    end)
-
-    afIcon = addIcon(
-        "Attack Follow",
-        { item = 7471, text = "FOLLOW-ATK" },
-        afFollowMacro
-    )
-    afIcon:breakAnchors()
-    afIcon:move(210, 300)
-
-    macro(100, function()
-        if not afFollowMacro:isOn() then return end
-        if now < afNextSpellAttempt then return end
-        local target = g_game.getAttackingCreature()
-        if not target or not target:isPlayer() then return end
-        local playerPos = player:getPosition()
-        local targetPos = target:getPosition()
-        if not playerPos or not targetPos then return end
-        local distance = getDistanceBetween(playerPos, targetPos)
-        local spell
-        if distance > 2 and distance < 5 then
-            if afCooldowns.teleport <= now then
-                spell = "Teleport"
-            end
-        elseif distance >= 5 and distance <= 8 then
-            if afCooldowns.shunkanido <= os.time() then
-                spell = "Shunkanido"
-            end
-        elseif distance > 1 and target:canShoot(15) then
-            local path = findPath(playerPos, targetPos, 15)
-            if not path then
-                if distance < 5 and afCooldowns.teleport <= now then
-                    spell = "Teleport"
-                elseif distance >= 5 and afCooldowns.shunkanido <= os.time() then
-                    spell = "Shunkanido"
-                end
-            end
-        end
-        if not spell then return end
-        if tyrBot then
-            tyrBot.comboDelay = now + 300
-        end
-        say(spell)
-        afNextSpellAttempt = now + 500
-    end)
-
-    onTalk(function(name, level, mode, text)
-        if mode ~= 44 or name ~= afCharacterName then return end
-        text = text:trim():lower()
-        if text == "teleport" then
-            afCooldowns.teleport = now + afTeleportDelay
-        elseif text == "shunkanido" then
-            afCooldowns.shunkanido = os.time() + 10
-        end
-    end)
+local function logMsg(msg)
+  print('[RomaniLoader] ' .. tostring(msg))
 end
--- =========================================================
 
+local function runLuaCode(name, code)
+  if not code or code == '' then
+    logMsg('Vazio: ' .. name)
+    return
+  end
+  local chunk, loadErr = loadstring(code, '@' .. name)
+  if not chunk then
+    logMsg('Erro de sintaxe em ' .. name .. ': ' .. tostring(loadErr))
+    return
+  end
+  local ok, runErr = pcall(chunk)
+  if not ok then
+    logMsg('Erro ao executar ' .. name .. ': ' .. tostring(runErr))
+  end
+end
+
+local function loadFallback()
+  local fallbackFiles = { 'Painel_romani.lua' }
+  for _, fileName in ipairs(fallbackFiles) do
+    modules.corelib.HTTP.get(RAW_BASE .. fileName, function(script)
+      runLuaCode(fileName, script)
+    end)
+  end
+end
+
+local function extractLuaUrls(jsonText)
+  local urls = {}
+  -- Extracao simples para evitar depender de JSON decoder ausente no client
+  for block in jsonText:gmatch('%b{}') do
+    local name = block:match('"name"%s*:%s*"([^"]+)"')
+    local dl   = block:match('"download_url"%s*:%s*"([^"]+)"')
+    if name and dl and name:match('%.lua$') and name:lower() ~= 'main.lua' then
+      table.insert(urls, { name = name, url = dl })
+    end
+  end
+  return urls
+end
+
+modules.corelib.HTTP.get(API_URL, function(body)
+  if not body or body == '' or body:find('"message"%s*:') then
+    logMsg('API indisponivel ou limite atingido; usando fallback.')
+    loadFallback()
+    return
+  end
+
+  local files = extractLuaUrls(body)
+  if #files == 0 then
+    logMsg('Nenhum .lua extra encontrado; usando fallback.')
+    loadFallback()
+    return
+  end
+
+  for _, item in ipairs(files) do
+    modules.corelib.HTTP.get(item.url, function(script)
+      logMsg('Carregando ' .. item.name)
+      runLuaCode(item.name, script)
+    end)
+  end
+end)

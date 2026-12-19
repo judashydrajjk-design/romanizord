@@ -1,4 +1,31 @@
 setDefaultTab("tools")
+-- =========================================================
+-- [MACRO] AUTO REGENERATION
+-- =========================================================
+do
+    local lastRegeneration
+    macro(1, function()
+        if player:getLevel() < 10 then return end
+        if hppercent() < 100 or lastRegeneration == nil then
+            local headers = {"Majin", "Namekian", "Big", ""}
+            for _, header in ipairs(headers) do
+                local spell = header .. " Regeneration"
+                say(spell)
+                if lastRegeneration == spell:trim():lower() then return end
+            end
+        end
+    end)
+
+    onTalk(function(name, level, mode, text)
+        if name ~= player:getName() or mode ~= 44 then return end
+        local talked_msg = text:trim():lower()
+        if talked_msg:find("regeneration") then
+            lastRegeneration = talked_msg
+        end
+    end)
+end
+
+
 
 os = os or modules.os
 

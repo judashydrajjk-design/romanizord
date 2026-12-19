@@ -441,45 +441,76 @@ if type(storage.cooldownTime) ~= "table" then
     storage.cooldownTime = {}
 end
 
--- ================== ICONES MOBILE ==================
--- Tempo que o icone fica ligado depois de tocar (em ms).
--- Use 0 para ficar ligado ate voce tocar de novo.
-local AUTO_DESLIGAR_MS = 3000
-local ID_ICONE = 1949
+-- ================== BOTOES MOBILE (SEGURAR) ==================
+local ID_ICONE     = 1949   -- imagem do botao
+local TAMANHO      = 90     -- tamanho de cada botao
+local ESPACO       = 12     -- espaco entre os dois
+local MARGEM_ESQ   = 320    -- distancia da borda esquerda da tela
+local MARGEM_BAIXO = 120    -- distancia da borda de baixo (acima da barra de atalhos)
 
-local teclaAtiva = nil
-local desligarEm = 0
-local iconF3, iconF4
+local teclaAtiva = nil      -- "F3" / "F4" enquanto estiver segurando
 
-local function ativarIcone(tecla, ligado, outroIcone)
-    if ligado then
+local function criarBotao(id, texto, tecla, margemEsq)
+    local root = g_ui.getRootWidget()
+
+    -- se o script for recarregado, apaga o botao antigo
+    local antigo = root:recursiveGetChildById(id)
+    if antigo then antigo:destroy() end
+
+    local w = g_ui.loadUIFromString([[
+UIItem
+  id: ]] .. id .. [[
+
+  size: ]] .. TAMANHO .. " " .. TAMANHO .. [[
+
+  anchors.left: parent.left
+  anchors.bottom: parent.bottom
+  margin-left: ]] .. margemEsq .. [[
+
+  margin-bottom: ]] .. MARGEM_BAIXO .. [[
+
+  virtual: true
+  background-color: #00000088
+  border-width: 2
+  border-color: #ffffff66
+  UILabel
+    id: lbl
+    anchors.bottom: parent.bottom
+    anchors.horizontalCenter: parent.horizontalCenter
+    text: ]] .. texto .. [[
+
+    color: #ffffff
+    font: verdana-11px-rounded
+    phantom: true
+]], root)
+
+    w:setItemId(ID_ICONE)
+    w:raise()
+
+    w.onMousePress = function(widget)
         teclaAtiva = tecla
-        desligarEm = (AUTO_DESLIGAR_MS > 0) and (now + AUTO_DESLIGAR_MS) or 0
-        if outroIcone and outroIcone:isOn() then
-            outroIcone:setOn(false)
-        end
-    elseif teclaAtiva == tecla then
-        teclaAtiva = nil
+        widget:setBorderColor("#00ff00")
+        widget:setBorderWidth(3)
+        widget:recursiveGetChildById("lbl"):setColor("#00ff00")
+        return true
     end
+
+    w.onMouseRelease = function(widget)
+        if teclaAtiva == tecla then
+            teclaAtiva = nil
+        end
+        widget:setBorderColor("#ffffff66")
+        widget:setBorderWidth(2)
+        widget:recursiveGetChildById("lbl"):setColor("#ffffff")
+        return true
+    end
+
+    return w
 end
 
-iconF3 = addIcon("warpF3", { item = ID_ICONE, text = "F3", movable = true }, function(icon, isOn)
-    ativarIcone("F3", isOn, iconF4)
-end)
-
-iconF4 = addIcon("warpF4", { item = ID_ICONE, text = "F4", movable = true }, function(icon, isOn)
-    ativarIcone("F4", isOn, iconF3)
-end)
-
--- desliga os icones sozinho depois do tempo configurado
-macro(100, function()
-    if teclaAtiva and desligarEm > 0 and now >= desligarEm then
-        teclaAtiva = nil
-        iconF3:setOn(false)
-        iconF4:setOn(false)
-    end
-end)
--- ===================================================
+criarBotao("warpF3", "F3", "F3", MARGEM_ESQ)
+criarBotao("warpF4", "F4", "F4", MARGEM_ESQ + TAMANHO + ESPACO)
+-- =============================================================
 
 local function setCooldownTime(spellName, cooldownSeconds)
     storage.cooldownTime[spellName] = now + (cooldownSeconds * 1000)
@@ -654,7 +685,7 @@ local function doStack(targetPosition)
     return true
 end
 
--- usa o icone tocado (F3/F4) em vez da tecla pressionada
+-- usa o botao que esta sendo segurado (F3/F4)
 local function getClosestPosition()
     if not teclaAtiva then
         return nil
@@ -694,7 +725,7 @@ macro(150, function()
     local alvo = getClosestPosition()
     local tile = alvo and g_map.getTile(alvo) or nil
 
-    -- mudou de destino (ou o icone desligou): apaga o brilho antigo
+    -- mudou de destino (ou soltou o botao): apaga o brilho antigo
     if tile ~= brilhoTile then
         limparBrilho()
     end

@@ -1,4 +1,4 @@
-SetDefaultTab ('Romani')
+SetDefaultTab ('Main')
 
 local sharedSpells = {
 ["Sayan Power"] = {"Oozaru Power"},

@@ -1,4 +1,4 @@
-setDefaultTab("Main")
+setDefaultTab("Romani")
 -- ================== CONFIGURACAO ==================
 local TECLA = "F1"            -- tecla que dispara o stack (veja a nota abaixo)
 local RAIO_MONSTRO = 2           -- monstro precisa estar ate 2 sqm do teleport/escada
@@ -257,4 +257,153 @@ macro(100, function(self)
     if player and player:getTile() then
         g_game.look(player)
     end
+end)
+
+setDefaultTab("Romani")
+local Click = {
+  1948, 435, 7771, 5542, 8657, 6264, 1646,
+  1648, 1678, 5291, 1680, 6905, 6262, 1664,
+  13296, 1067, 13861, 11931, 12097, 1949, 1666
+}
+
+local g_keyboard = modules.corelib.g_keyboard
+local CheckedStairs = {}
+local lastPosition = {x = 0, y = 0, z = 0}
+local stair = nil
+
+local function cpos(position)
+  if not position or not position.x or not position.y or not position.z then
+    return false
+  end
+
+  return position.x .. "," .. position.y .. "," .. position.z
+end
+
+local function distanceBetween(first, second)
+  if not first or not second then
+    return false
+  end
+
+  if type(first) == "userdata" then
+    first = first:getPosition()
+  end
+
+  if type(second) == "userdata" then
+    second = second:getPosition()
+  end
+
+  return math.abs(second.x - first.x) + math.abs(second.y - first.y)
+end
+
+local function isStair(tile)
+  if not tile then
+    return false
+  end
+
+  local tilePosition = tile:getPosition()
+  local tileKey = cpos(tilePosition)
+
+  if type(CheckedStairs[tileKey]) == "boolean" then
+    return CheckedStairs[tileKey]
+  end
+
+  local topUseThing = tile:getTopUseThing()
+
+  if not topUseThing then
+    CheckedStairs[tileKey] = false
+    return false
+  end
+
+  tile.Click = false
+
+  for _, item in pairs(tile:getItems()) do
+    if table.find(Click, item:getId()) then
+      tile.Click = true
+      break
+    end
+  end
+
+  local minimapColor = g_map.getMinimapColor(tilePosition)
+  local invalidColor = minimapColor < 210 or minimapColor > 213
+
+  if (invalidColor or tile:isPathable()) and not tile.Click then
+    CheckedStairs[tileKey] = false
+    return false
+  end
+
+  CheckedStairs[tileKey] = true
+  return true
+end
+
+local function checkStairs()
+  local position = player:getPosition()
+  local candidates = {}
+
+  for _, tile in pairs(g_map.getTiles(posz())) do
+    local tilePosition = tile:getPosition()
+    local distance = distanceBetween(tilePosition, position)
+
+    if distance and distance <= 9 and isStair(tile) then
+      table.insert(candidates, {
+        tile = tile,
+        distance = distance
+      })
+    end
+  end
+
+  table.sort(candidates, function(first, second)
+    return first.distance < second.distance
+  end)
+
+  for _, candidate in ipairs(candidates) do
+    local tile = candidate.tile
+
+    if findPath(tile:getPosition(), position, 100, {
+      ignoreNonPathable = true
+    }) then
+      return tile
+    end
+  end
+
+  return false
+end
+
+macro(50, "Auto-Escadas", function()
+  if isInPz() then
+    return
+  end
+
+  local currentPosition = pos()
+
+  if cpos(lastPosition) == cpos(currentPosition) then
+    if g_keyboard.isKeyPressed("F1") and stair then
+      local topUseThing = stair:getTopUseThing()
+
+      if topUseThing then
+        topUseThing:setMarked("#00FF00")
+
+        if stair:isWalkable()
+          and not stair:isPathable()
+          and stair:getPosition().z == posz()
+          and autoWalk(stair:getPosition(), 1) then
+          stair = false
+          return
+        end
+
+        g_game.use(topUseThing)
+        delay(100)
+      end
+    elseif stair and stair:getTopUseThing() then
+      stair:getTopUseThing():setMarked("#FF0000")
+    end
+
+    return
+  end
+
+  if stair and stair:getTopUseThing() then
+    stair:getTopUseThing():setMarked("")
+  end
+
+  stair = checkStairs()
+  lastPosition = currentPosition
 end)

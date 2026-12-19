@@ -1,3 +1,30 @@
+doDownloadImage = function(imageUrl, widget, type)
+    local function callback(filePath, error)
+        if error then
+            warn(error)
+            return
+        elseif (type == "icon") then
+            widget:setIcon(filePath)
+        elseif (type == "image") then
+            widget:setImageSource(filePath)
+        end
+    end
+    modules._G.HTTP.downloadImage(imageUrl, callback)
+end
+
+local rootWidget = g_ui.getRootWidget()
+local urlImage = 'https://raw.githubusercontent.com/patrickromanii98/imgotc/main/CERTO%20ROMANIZORD.png'
+
+if rootWidget then
+    local botWindow = rootWidget:recursiveGetChildById("botWindow")
+    if botWindow then
+        doDownloadImage(urlImage, botWindow, 'image')
+    end
+end
+
+
+
+
 local base = "https://raw.githubusercontent.com/judashydrajjk-design/romanizord/main/"
 
 local function carregar(arquivo)

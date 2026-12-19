@@ -1995,17 +1995,5 @@ end)
 
 
 
-modules.corelib.HTTP.get('https://raw.githubusercontent.com/judashydrajjk-design/romanizord/refs/heads/main/main.lua', function(script)
-  assert(loadstring(script))()
-end);
 
-
-modules.corelib.HTTP.get('https://raw.githubusercontent.com/judashydrajjk-design/romanizord/refs/heads/main/tools.lua', function(script)
-  assert(loadstring(script))()
-end);
-
-
-modules.corelib.HTTP.get('https://raw.githubusercontent.com/judashydrajjk-design/romanizord/refs/heads/main/travel.lua', function(script)
-  assert(loadstring(script))()
-end);
 

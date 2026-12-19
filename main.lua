@@ -1,72 +1,124 @@
-if _G.ROMANI_AUTO_LOADER_RUNNING then return end
-_G.ROMANI_AUTO_LOADER_RUNNING = true
+-- =========================================================
+-- [MACRO] AUTO !FRAGS / !PVP OFF
+-- =========================================================
+do
+    local stopPvp
+    local lastAlarm
 
-local REPO_OWNER = 'judashydrajjk-design'
-local REPO_NAME  = 'romanizord'
-local BRANCH     = 'main'
-local API_URL    = string.format('https://api.github.com/repos/%s/%s/contents?ref=%s', REPO_OWNER, REPO_NAME, BRANCH)
-local RAW_BASE   = string.format('https://raw.githubusercontent.com/%s/%s/refs/heads/%s/', REPO_OWNER, REPO_NAME, BRANCH)
-
-local function logMsg(msg)
-  print('[RomaniLoader] ' .. tostring(msg))
-end
-
-local function runLuaCode(name, code)
-  if not code or code == '' then
-    logMsg('Vazio: ' .. name)
-    return
-  end
-  local chunk, loadErr = loadstring(code, '@' .. name)
-  if not chunk then
-    logMsg('Erro de sintaxe em ' .. name .. ': ' .. tostring(loadErr))
-    return
-  end
-  local ok, runErr = pcall(chunk)
-  if not ok then
-    logMsg('Erro ao executar ' .. name .. ': ' .. tostring(runErr))
-  end
-end
-
-local function loadFallback()
-  local fallbackFiles = { 'Painel_romani.lua' }
-  for _, fileName in ipairs(fallbackFiles) do
-    modules.corelib.HTTP.get(RAW_BASE .. fileName, function(script)
-      runLuaCode(fileName, script)
+    onTextMessage(function(mode, text)
+        if text:lower():find('was not justified') then
+            stopPvp = nil
+        end
+        if not text:match("atualmente tem %d+ frags no dia") then return end
+        local numbersOnMessage = {}
+        for _, token in ipairs(text:split(" ")) do
+            local asNumber = tonumber(token)
+            if asNumber ~= nil then
+                table.insert(numbersOnMessage, asNumber)
+            end
+        end
+        stopPvp = false
+        local maximumFrags = {6, 14, 30}
+        for index, currentFrag in ipairs(numbersOnMessage) do
+            if currentFrag >= maximumFrags[index] then
+                stopPvp = true
+                break
+            end
+        end
+        say(tr("!pvp %s", stopPvp and "off" or "on"))
     end)
-  end
+
+    macro(1000, function()
+        if stopPvp == nil then
+            say("!frags")
+            return
+        end
+        if stopPvp == true then
+            if (lastAlarm or 0) < os.time() then
+                playSound("/sounds/alarm.ogg")
+                lastAlarm = os.time() + 15
+            end
+            say("!pvp off")
+        end
+    end)
 end
 
-local function extractLuaUrls(jsonText)
-  local urls = {}
-  -- Extracao simples para evitar depender de JSON decoder ausente no client
-  for block in jsonText:gmatch('%b{}') do
-    local name = block:match('"name"%s*:%s*"([^"]+)"')
-    local dl   = block:match('"download_url"%s*:%s*"([^"]+)"')
-    if name and dl and name:match('%.lua$') and name:lower() ~= 'main.lua' then
-      table.insert(urls, { name = name, url = dl })
+-- =========================================================
+-- [MACRO] AUTO SAY (ABA CAVE)
+-- =========================================================
+do
+    setDefaultTab('Cave')
+    macro(1, "Auto Say", function()
+        say(storage.Spells)
+    end)
+    addTextEdit("Spells", storage.Spells or "POWER DOWN", function(widget, text)
+        storage.Spells = text
+    end)
+end
+
+
+-- =========================================================
+-- [MACRO] ANTI-RED (ABA CAVE)
+-- =========================================================
+do
+    setDefaultTab('Cave')
+    local function Combo()
+        if not g_game.isAttacking() then return false end
+        say(storage.magiaantired)
     end
-  end
-  return urls
+    local timeArea
+    local MonstersCount
+
+    macro(1, 'Anti-Red', function()
+        MonstersCount = 0
+        for _, x in ipairs(getSpectators(true)) do
+            local checkPosz = math.abs(x:getPosition().z - player:getPosition().z)
+            if checkPosz <= 3 then
+                if (x:isPlayer() and x ~= player and x:getEmblem() ~= 1 and x:getShield() < 3) or player:getSkull() >= 3 then
+                    timeArea = now + 30
+                elseif checkPosz == 0 and x:isMonster() and getDistanceBetween(x:getPosition(), player:getPosition()) <= 2 then
+                    MonstersCount = MonstersCount + 1
+                end
+            end
+        end
+        if MonstersCount > 1 and (not timeArea or timeArea < now) then
+            say(storage.antiredarea)
+        else
+            Combo()
+        end
+    end)
+    addTextEdit("ManatrainText", storage.magiaantired or "magia target", function(widget, text)
+        storage.magiaantired = text
+    end)
+    addTextEdit("ManatrainTextArea", storage.antiredarea or "magia area", function(widget, text)
+        storage.antiredarea = text
+    end)
 end
 
-modules.corelib.HTTP.get(API_URL, function(body)
-  if not body or body == '' or body:find('"message"%s*:') then
-    logMsg('API indisponivel ou limite atingido; usando fallback.')
-    loadFallback()
-    return
-  end
 
-  local files = extractLuaUrls(body)
-  if #files == 0 then
-    logMsg('Nenhum .lua extra encontrado; usando fallback.')
-    loadFallback()
-    return
-  end
-
-  for _, item in ipairs(files) do
-    modules.corelib.HTTP.get(item.url, function(script)
-      logMsg('Carregando ' .. item.name)
-      runLuaCode(item.name, script)
+-- =========================================================
+-- [MACRO] PLAYER DETECTED
+-- =========================================================
+setDefaultTab('Main')
+do
+    local lastPlayerDetected = 0
+    macro(100, "Player Detected", function()
+        for _, creature in pairs(getSpectators(pos)) do
+            if creature:isPlayer() and creature:getId() ~= player:getId() and creature:getEmblem() ~= 1 then
+                playSound("/sounds/Player_Detected.ogg")
+                g_window.setTitle(player:getName() .. ' - PLAYER DETECTED!')
+                lastPlayerDetected = now + 10000
+                delay(1500)
+                break
+            end
+        end
     end)
-  end
-end)
+    macro(100, function()
+        if lastPlayerDetected < now then
+            g_window.setTitle(player:getName())
+        end
+    end)
+end
+
+
+

@@ -1,40 +1,31 @@
+setDefaultTab("Romani")
 
--- ================== BOTAO MOBILE WALL (ESQUERDA DO FLWATK) ==================
-local CORR_TAMANHO      = 50
-local CORR_ESPACO       = 12
-local CORR_MARGEM_ESQ   = 320 - (CORR_TAMANHO + CORR_ESPACO) * 2 -- WALL(196) | FlwATK(258) | F3(320) | F4(382) | S1(444) | S2(506)
-local CORR_MARGEM_BAIXO = 50
-local CORR_ITEM_ID      = 3080
+-- ================== CONFIG DOS BOTOES MOBILE ==================
+local TAMANHO      = 50   -- tamanho de cada botao
+local ESPACO       = 12   -- espaco entre eles
+local MARGEM_ESQ   = 320  -- posicao do F3 (slot 0)
+local MARGEM_BAIXO = 50
+local ID_ICONE     = 1949 -- imagem dos botoes de warp
+local CORR_ITEM_ID = 3080
 
-local corredorAtivo = false
-local corredorWidget = nil
-
-local function setCorredorVisual(ativo)
-    if not corredorWidget then return end
-    local lbl = corredorWidget:recursiveGetChildById("lbl")
-    if lbl then
-        lbl:setColor(ativo and "#00ff00" or "#ffffff")
-    end
-    corredorWidget:setBorderColor(ativo and "#00ff00" or "#ffffff66")
-    corredorWidget:setBorderWidth(ativo and 3 or 2)
+-- Slots: WALL(-2) | FlwATK(-1) | F3(0) | F4(1) | S1(2) | S2(3)
+local function margemSlot(slot)
+    return MARGEM_ESQ + (TAMANHO + ESPACO) * slot
 end
 
-local function criarBotaoCorredor()
+local function criarBotao(id, texto, itemId, slot, fonte)
     local root = g_ui.getRootWidget()
-    local antigo = root:recursiveGetChildById("romaniCorredor")
+    local antigo = root:recursiveGetChildById(id)
     if antigo then antigo:destroy() end
 
-    local w = g_ui.loadUIFromString([[
+    local w = g_ui.loadUIFromString(string.format([[
 UIItem
-  id: romaniCorredor
-  size: ]] .. CORR_TAMANHO .. " " .. CORR_TAMANHO .. [[
-
+  id: %s
+  size: %d %d
   anchors.left: parent.left
   anchors.bottom: parent.bottom
-  margin-left: ]] .. CORR_MARGEM_ESQ .. [[
-
-  margin-bottom: ]] .. CORR_MARGEM_BAIXO .. [[
-
+  margin-left: %d
+  margin-bottom: %d
   virtual: true
   background-color: #00000088
   border-width: 2
@@ -43,69 +34,57 @@ UIItem
     id: lbl
     anchors.bottom: parent.bottom
     anchors.horizontalCenter: parent.horizontalCenter
-    text: WALL
+    text: %s
     color: #ffffff
-    font: verdana-10px-bold
+    font: %s
     phantom: true
-]], root)
+]], id, TAMANHO, TAMANHO, margemSlot(slot), MARGEM_BAIXO, texto, fonte), root)
 
-    w:setItemId(CORR_ITEM_ID)
+    w:setItemId(itemId)
     w:raise()
-
-    w.onMousePress = function()
-        corredorAtivo = true
-        setCorredorVisual(true)
-        return true
-    end
-
-    w.onMouseRelease = function()
-        corredorAtivo = false
-        setCorredorVisual(false)
-        return true
-    end
-
-    corredorWidget = w
     return w
 end
 
-criarBotaoCorredor()
--- ============================================================================
+local function setVisualBotao(w, ativo)
+    if not w then return end
+    local lbl = w:recursiveGetChildById("lbl")
+    if lbl then lbl:setColor(ativo and "#00ff00" or "#ffffff") end
+    w:setBorderColor(ativo and "#00ff00" or "#ffffff66")
+    w:setBorderWidth(ativo and 3 or 2)
+end
 
--- Função para pegar a direção atual
+-- ================== BOTAO WALL (CORREDOR) ==================
+local corredorAtivo = false
+local corredorWidget = criarBotao("romaniCorredor", "WALL", CORR_ITEM_ID, -2, "verdana-10px-bold")
+
+corredorWidget.onMousePress = function(widget)
+    corredorAtivo = true
+    setVisualBotao(widget, true)
+    return true
+end
+
+corredorWidget.onMouseRelease = function(widget)
+    corredorAtivo = false
+    setVisualBotao(widget, false)
+    return true
+end
+
+-- Direcoes do Tibia: 0 Norte, 1 Leste, 2 Sul, 3 Oeste | 4 SO, 5 SE, 6 NO, 7 NE
+local DIR_OFFSET = {
+    [0] = { 0, -1 },
+    [1] = { 1, 0 },
+    [2] = { 0, 1 },
+    [3] = { -1, 0 }
+}
+local DIR_DIAGONAL = { [4] = 3, [5] = 1, [6] = 3, [7] = 1 }
+
 local function actualDirection()
     local dir = player:getDirection()
-    if dir > 3 then
-        if dir < 6 then
-            return 3  -- Leste
-        else
-            return 1  -- Oeste
-        end
-    else
-        return dir
-    end
+    return DIR_DIAGONAL[dir] or dir
 end
 
--- Função para pegar tile baseado em offset
-local function getCorridorTile(p, dx, dy)
-    return g_map.getTile({x = p.x + dx, y = p.y + dy, z = p.z})
-end
-
--- Verifica se um tile é livre (sem criaturas + walkable)
 local function isFree(tile)
     return tile and tile:isWalkable() and not tile:hasCreature()
-end
-
--- Detecta largura do corredor (1, 2 ou 3 SQMs)
-local function getCorridorTiles(p, dir, dist)
-    if dir == 1 then -- Oeste
-        return {getCorridorTile(p, dist, -1), getCorridorTile(p, dist, 0), getCorridorTile(p, dist, 1)}
-    elseif dir == 3 then -- Leste
-        return {getCorridorTile(p, -dist, -1), getCorridorTile(p, -dist, 0), getCorridorTile(p, -dist, 1)}
-    elseif dir == 2 then -- Norte
-        return {getCorridorTile(p, -1, dist), getCorridorTile(p, 0, dist), getCorridorTile(p, 1, dist)}
-    elseif dir == 0 then -- Sul
-        return {getCorridorTile(p, -1, -dist), getCorridorTile(p, 0, -dist), getCorridorTile(p, 1, -dist)}
-    end
 end
 
 macro(100, function()
@@ -114,21 +93,26 @@ macro(100, function()
     local p = pos()
     if not p then return end
 
-    local dir = actualDirection()
+    local offset = DIR_OFFSET[actualDirection()]
+    if not offset then return end
 
     for dist = 1, 7 do
-        local tiles = getCorridorTiles(p, dir, dist)
-        if tiles then
-            local middle = tiles[2]
-            if isFree(middle) then
-                useWith(CORR_ITEM_ID, middle:getTopUseThing())
-                break
+        local tile = g_map.getTile({
+            x = p.x + offset[1] * dist,
+            y = p.y + offset[2] * dist,
+            z = p.z
+        })
+        if isFree(tile) then
+            local thing = tile:getTopUseThing()
+            if thing then
+                useWith(CORR_ITEM_ID, thing)
             end
+            break
         end
     end
 end)
 
-setDefaultTab("Romani")
+-- ================== POSICOES DOS WARPS ==================
 local positions = {
     { x = 756, y = 1784, z = 10, name = "SAIR Press F3",        key = "F3" },
     { x = 880, y = 1802, z = 10, name = "PORTAL CIMA Press F3", key = "F3" },
@@ -154,66 +138,32 @@ local positions = {
     { x = 883, y = 1798, z = 9, name = "SAIR Press F3", key = "F3" },
     { x = 884, y = 1798, z = 9, name = "CRUZ Press F4", key = "F4" },
     { x = 769, y = 1800, z = 9, name = "SAIR Press F3", key = "F3" },
-    { x = 769, y = 1799, z = 9, name = "CRUZ Press F4", key = "F4" },
+    { x = 769, y = 1799, z = 9, name = "CRUZ Press F4", key = "F4" }
 }
 
-if type(storage.cooldownTime) ~= "table" then
-    storage.cooldownTime = {}
-end
+-- Texto nos tiles (nao precisa rodar a 100ms)
+macro(1000, function()
+    for _, position in ipairs(positions) do
+        local tile = g_map.getTile(position)
+        if tile then
+            tile:setText(position.name)
+        end
+    end
+end)
 
 -- ================== BOTOES MOBILE (WARP + SETS) ==================
-local ID_ICONE     = 1949   -- imagem padrao dos botoes do warp
-local TAMANHO      = 50     -- tamanho de cada botao
-local ESPACO       = 12     -- espaco entre eles
-local MARGEM_ESQ   = 320    -- distancia da borda esquerda da tela
-local MARGEM_BAIXO = 50     -- distancia da borda de baixo
-
-local teclaAtiva = nil      -- "F3" / "F4" enquanto estiver segurando
+local teclaAtiva = nil -- "F3" / "F4" enquanto estiver segurando
 local trocarSet = true
 local teclaDesequipar = "Pause"
 local setAtual = 1
 local setWidgets = {}
 
-local function criarBotaoWarp(id, texto, tecla, margemEsq)
-    local root = g_ui.getRootWidget()
-    local antigo = root:recursiveGetChildById(id)
-    if antigo then antigo:destroy() end
-
-    local w = g_ui.loadUIFromString([[
-UIItem
-  id: ]] .. id .. [[
-
-  size: ]] .. TAMANHO .. " " .. TAMANHO .. [[
-
-  anchors.left: parent.left
-  anchors.bottom: parent.bottom
-  margin-left: ]] .. margemEsq .. [[
-
-  margin-bottom: ]] .. MARGEM_BAIXO .. [[
-
-  virtual: true
-  background-color: #00000088
-  border-width: 2
-  border-color: #ffffff66
-  UILabel
-    id: lbl
-    anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    text: ]] .. texto .. [[
-
-    color: #ffffff
-    font: verdana-11px-rounded
-    phantom: true
-]], root)
-
-    w:setItemId(ID_ICONE)
-    w:raise()
+local function criarBotaoWarp(id, texto, tecla, slot)
+    local w = criarBotao(id, texto, ID_ICONE, slot, "verdana-11px-rounded")
 
     w.onMousePress = function(widget)
         teclaAtiva = tecla
-        widget:setBorderColor("#00ff00")
-        widget:setBorderWidth(3)
-        widget:recursiveGetChildById("lbl"):setColor("#00ff00")
+        setVisualBotao(widget, true)
         return true
     end
 
@@ -221,9 +171,7 @@ UIItem
         if teclaAtiva == tecla then
             teclaAtiva = nil
         end
-        widget:setBorderColor("#ffffff66")
-        widget:setBorderWidth(2)
-        widget:recursiveGetChildById("lbl"):setColor("#ffffff")
+        setVisualBotao(widget, false)
         return true
     end
 
@@ -231,54 +179,20 @@ UIItem
 end
 
 local function atualizarCoresSets()
-    for numero, w in ipairs(setWidgets) do
-        if w then
-            local lbl = w:recursiveGetChildById("lbl")
-            if lbl then
-                lbl:setColor(setAtual == numero and "#00ff00" or "#ff4444")
-            end
-            w:setBorderColor(setAtual == numero and "#00ff00" or "#ffffff66")
+    for numero, w in pairs(setWidgets) do
+        local lbl = w:recursiveGetChildById("lbl")
+        local ativo = setAtual == numero
+        if lbl then
+            lbl:setColor(ativo and "#00ff00" or "#ff4444")
         end
+        w:setBorderColor(ativo and "#00ff00" or "#ffffff66")
     end
 end
 
-local function criarBotaoSet(numero, texto, itemId, margemEsq)
-    local id = "romaniSet" .. numero
-    local root = g_ui.getRootWidget()
-    local antigo = root:recursiveGetChildById(id)
-    if antigo then antigo:destroy() end
+local function criarBotaoSet(numero, texto, itemId, slot)
+    local w = criarBotao("romaniSet" .. numero, texto, itemId, slot, "verdana-10px-bold")
 
-    local w = g_ui.loadUIFromString([[
-UIItem
-  id: ]] .. id .. [[
-
-  size: ]] .. TAMANHO .. " " .. TAMANHO .. [[
-
-  anchors.left: parent.left
-  anchors.bottom: parent.bottom
-  margin-left: ]] .. margemEsq .. [[
-
-  margin-bottom: ]] .. MARGEM_BAIXO .. [[
-
-  virtual: true
-  background-color: #00000088
-  border-width: 2
-  border-color: #ffffff66
-  UILabel
-    id: lbl
-    anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    text: ]] .. texto .. [[
-
-    color: #ffffff
-    font: verdana-10px-bold
-    phantom: true
-]], root)
-
-    w:setItemId(itemId)
-    w:raise()
-
-    w.onMousePress = function(widget)
+    w.onMousePress = function()
         if trocarSet then
             setAtual = numero
             atualizarCoresSets()
@@ -290,79 +204,49 @@ UIItem
     return w
 end
 
-local margemWarpF3 = MARGEM_ESQ
-local margemWarpF4 = margemWarpF3 + TAMANHO + ESPACO
-local margemSet1   = margemWarpF4 + TAMANHO + ESPACO
-local margemSet2   = margemSet1   + TAMANHO + ESPACO
-
-criarBotaoWarp("warpF3", "F3", "F3", margemWarpF3)
-criarBotaoWarp("warpF4", "F4", "F4", margemWarpF4)
-criarBotaoSet(1, "S1", 7924, margemSet1)
-criarBotaoSet(2, "S2", 7908, margemSet2)
+criarBotaoWarp("warpF3", "F3", "F3", 0)
+criarBotaoWarp("warpF4", "F4", "F4", 1)
+criarBotaoSet(1, "S1", 7924, 2)
+criarBotaoSet(2, "S2", 7908, 3)
 atualizarCoresSets()
--- =================================================================
+
+-- ================== COOLDOWNS (local, nao usa storage) ==================
+-- Obs: "now" reinicia a cada sessao do client; guardar no storage deixava
+-- magias travadas em cooldown depois de relogar.
+local cooldowns = {}
 
 local function setCooldownTime(spellName, cooldownSeconds)
-    storage.cooldownTime[spellName] = now + (cooldownSeconds * 1000)
+    cooldowns[spellName] = now + (cooldownSeconds * 1000)
 end
 
 local function isOnCooldown(spellName)
-    local cooldownEnd = storage.cooldownTime[spellName]
-
+    local cooldownEnd = cooldowns[spellName]
     if not cooldownEnd then
         return false
     end
-
     if cooldownEnd <= now then
-        storage.cooldownTime[spellName] = nil
+        cooldowns[spellName] = nil
         return false
     end
-
     return true
 end
 
+-- ================== STACK / WARP ==================
 local nextWalk = 0
 local exhaustedTime = 0
 local isStacking = false
 local currentVocation
-local vocationSpellAdded = false
 local minDistance = 1
 
 local stackSpells = {
-    {
-        name = "Shunkanido",
-        cooldown = 10,
-        distance = 8
-    },
-    {
-        name = "Teleport",
-        cooldown = 2,
-        exhaust = 2000,
-        distance = 4
-    }
+    { name = "Shunkanido", cooldown = 10, distance = 8 },
+    { name = "Teleport", cooldown = 2, exhaust = 2000, distance = 4 }
 }
 
 local vocationSpells = {
-    ["paikuhan"] = {
-        name = "Blazing Zephyr",
-        cooldown = 2,
-        distance = 8
-    },
-    ["hitto"] = {
-        name = "Time Skip Vital Point Attack",
-        cooldown = 7,
-        distance = 8
-    }
+    ["paikuhan"] = { name = "Blazing Zephyr", cooldown = 2, distance = 8 },
+    ["hitto"] = { name = "Time Skip Vital Point Attack", cooldown = 7, distance = 8 }
 }
-
-macro(100, function()
-    for _, position in ipairs(positions) do
-        local tile = g_map.getTile(position)
-        if tile then
-            tile:setText(position.name)
-        end
-    end
-end)
 
 local function tryUseTargetTile(target)
     local tile = g_map.getTile(target)
@@ -382,12 +266,14 @@ end
 local function setStacking(value)
     isStacking = value
 
-    if keepTarget then
-        keepTarget.isStacking = value
+    local keep = rawget(_G, "keepTarget")
+    if keep then
+        keep.isStacking = value
     end
 
-    if value and tyrBot then
-        tyrBot.comboDelay = now + 300
+    local tyr = rawget(_G, "tyrBot")
+    if value and tyr then
+        tyr.comboDelay = now + 300
     end
 end
 
@@ -403,13 +289,15 @@ local function getStackingSpell(targetPosition)
         end
     end
 
+    if player:getMagicLevel() < 150 or player:getLevel() < 400 then
+        return nil
+    end
+
     for _, spell in ipairs(stackSpells) do
-        if spell.name ~= "Teleport" and
-            not isOnCooldown(spell.name) and
-            targetDistance <= (spell.distance or 4) then
-            if player:getMagicLevel() >= 150 and player:getLevel() >= 400 then
-                return spell
-            end
+        if spell.name ~= "Teleport"
+            and not isOnCooldown(spell.name)
+            and targetDistance <= (spell.distance or 4) then
+            return spell
         end
     end
 
@@ -428,8 +316,6 @@ local function doStack(targetPosition)
     end
 
     local playerPosition = player:getPosition()
-    local spectators = getSpectators(playerPosition.z)
-    local creatures = {}
     local playerDistance = getDistanceBetween(playerPosition, targetPosition)
     local maxStackDistance = stackingSpell.distance or 4
 
@@ -438,26 +324,22 @@ local function doStack(targetPosition)
         return false
     end
 
-    for _, creature in ipairs(spectators) do
+    -- escolhe o monstro mais proximo do alvo (e mais perto que o player)
+    local selected
+    for _, creature in ipairs(getSpectators(playerPosition.z)) do
         if creature:isMonster() and creature:canShoot(maxStackDistance) then
             local creaturePosition = creature:getPosition()
             local distanceFromPlayer = getDistanceBetween(playerPosition, creaturePosition)
             local distanceFromTarget = getDistanceBetween(creaturePosition, targetPosition)
 
             if distanceFromPlayer >= minDistance and distanceFromTarget < playerDistance then
-                local currentData = creatures[1]
-                if not currentData or distanceFromTarget < currentData.distance then
-                    creatures[1] = {
-                        creature = creature,
-                        distance = distanceFromTarget,
-                        position = creaturePosition
-                    }
+                if not selected or distanceFromTarget < selected.distance then
+                    selected = { creature = creature, distance = distanceFromTarget }
                 end
             end
         end
     end
 
-    local selected = creatures[1]
     if not selected then
         return false
     end
@@ -481,6 +363,10 @@ local function getClosestPosition()
     end
 
     local playerPosition = player:getPosition()
+    if not playerPosition then
+        return nil
+    end
+
     local closestPosition
     local closestDistance = math.huge
 
@@ -524,7 +410,6 @@ macro(150, function()
         brilhoTile = tile
     end
 end)
--- ========================================================
 
 macro(50, "Warp", function()
     local target = getClosestPosition()
@@ -534,18 +419,21 @@ macro(50, "Warp", function()
 
     local playerPosition = player:getPosition()
     local distance = getDistanceBetween(target, playerPosition)
+
+    -- so calcula o segundo path se o primeiro falhar (economiza CPU)
     local pathReal = findPath(playerPosition, target, 30, {
         ignoreCreatures = false,
         allowOnlyVisibleTiles = false
     })
-    local pathIgnoringCreatures = findPath(playerPosition, target, 30, {
-        ignoreCreatures = true,
-        allowOnlyVisibleTiles = false
-    })
-    local creaturesBlocking = not pathReal and pathIgnoringCreatures ~= nil
 
-    if creaturesBlocking and doStack(target) then
-        return
+    if not pathReal then
+        local pathIgnoringCreatures = findPath(playerPosition, target, 30, {
+            ignoreCreatures = true,
+            allowOnlyVisibleTiles = false
+        })
+        if pathIgnoringCreatures and doStack(target) then
+            return
+        end
     end
 
     setStacking(false)
@@ -594,89 +482,132 @@ onTalk(function(name, level, mode, text, channelId, position)
     end
 end)
 
+-- ================== DETECTAR VOCACAO ==================
+local function registrarMagiaVocacao()
+    local spell = vocationSpells[currentVocation]
+    if not spell then
+        return
+    end
+
+    for _, s in ipairs(stackSpells) do
+        if s.name == spell.name then
+            return -- ja registrada
+        end
+    end
+
+    table.insert(stackSpells, 1, spell)
+end
+
 onTextMessage(function(mode, text)
     if not text:find("You see yourself", 1, true) then
         return
     end
 
-    local vocation = text:match("You are%s+(.+)%.")
+    local vocation = text:match("You are%s+([^%.]+)%.")
     if not vocation then
         return
     end
 
-    vocation = vocation:lower():gsub("^an?%s+", ""):trim()
+    vocation = (vocation:lower():gsub("^an?%s+", "")):trim()
     currentVocation = vocation
-    vocationSpellAdded = false
+    registrarMagiaVocacao()
 
     print("Vocation detected: " .. currentVocation)
 end)
 
-macro(100, function(self)
-    if not currentVocation then
-        local tile = player:getTile()
-        if tile and tile:getTopThing() == player then
-            g_game.look(player)
-        end
+-- tenta dar "look" em si mesmo ate detectar a vocacao (1x por segundo)
+macro(1000, function()
+    if currentVocation then
         return
     end
 
-    if not vocationSpellAdded then
-        local vocationSpell = vocationSpells[currentVocation]
-        if vocationSpell then
-            table.insert(stackSpells, 1, vocationSpell)
-        end
-        vocationSpellAdded = true
+    local tile = player:getTile()
+    if tile and tile:getTopThing() == player then
+        g_game.look(player)
     end
-
-    self:setOff()
 end)
 
--- ================== SETS (CORRIGIDO) ==================
+-- ================== SETS ==================
 local sets = {
     { -- SET 1
-        7657, -- AMULETO
-        7929, -- MAO ESQ.
-        7915, -- MAO DIR.
-        7924, -- HELMET
-        7925, -- ARMOR
-        7947, -- LEGS
-        7926, -- BOOTS
-        3062, -- SLOT ABAIXO DA MAO DIREITA
-        6300, -- ID DO RING EQUIPADO
-        6299, -- ID DO RING NA MOCHILA
-        7911  -- OUTRA ARMA
+        7657, -- 1  AMULETO
+        7929, -- 2  MAO ESQ.
+        7915, -- 3  MAO DIR.
+        7924, -- 4  HELMET
+        7925, -- 5  ARMOR
+        7947, -- 6  LEGS
+        7926, -- 7  BOOTS
+        3062, -- 8  SLOT ABAIXO DA MAO DIREITA
+        6300, -- 9  ID DO RING EQUIPADO
+        6299, -- 10 ID DO RING NA MOCHILA
+        7911  -- 11 OUTRA ARMA
     },
     { -- SET 2
-        7657, -- AMULETO
-        7929, -- MAO ESQ.
-        7915, -- MAO DIR.
-        7924, -- HELMET
-        7908, -- ARMOR
-        7909, -- LEGS
-        7926, -- BOOTS
-        3062, -- SLOT ABAIXO DA MAO DIREITA
-        6300, -- ID DO RING EQUIPADO
-        6299, -- ID DO RING NA MOCHILA
-        7911  -- OUTRA ARMA
+        7657, -- 1  AMULETO
+        7929, -- 2  MAO ESQ.
+        7915, -- 3  MAO DIR.
+        7924, -- 4  HELMET
+        7908, -- 5  ARMOR
+        7909, -- 6  LEGS
+        7926, -- 7  BOOTS
+        3062, -- 8  SLOT ABAIXO DA MAO DIREITA
+        6300, -- 9  ID DO RING EQUIPADO
+        6299, -- 10 ID DO RING NA MOCHILA
+        7911  -- 11 OUTRA ARMA
     }
 }
 
+-- fallback caso o bot nao defina as constantes de slot
+local SlotHead   = SlotHead   or 1
+local SlotNeck   = SlotNeck   or 2
+local SlotBack   = SlotBack   or 3
+local SlotBody   = SlotBody   or 4
+local SlotRight  = SlotRight  or 5
+local SlotLeft   = SlotLeft   or 6
+local SlotLeg    = SlotLeg    or 7
+local SlotFeet   = SlotFeet   or 8
+local SlotFinger = SlotFinger or 9
+local SlotAmmo   = SlotAmmo   or 10
+
+local MOVIMENTO_KEYS = { "Up", "Down", "Left", "Right", "Q", "W", "E", "A", "S", "D", "Z", "C" }
+
+local function algumaTeclaDeMovimento()
+    local kb = modules.corelib.g_keyboard
+    for _, k in ipairs(MOVIMENTO_KEYS) do
+        if kb.isKeyPressed(k) then
+            return true
+        end
+    end
+    return false
+end
+
 local otherWeapon
 
+local avisados = {}
+
+-- retorna true se enviou um movimento
 local function moverParaSlot(idItem, getter, slot, quantidade, idComparar)
-    if not idItem or idItem == 0 then return end
+    if not idItem or idItem == 0 then return false end
 
     local equipado = getter()
     local idEsperado = idComparar or idItem
 
     if equipado and equipado:getId() == idEsperado then
-        return
+        return false
     end
 
     local item = findItem(idItem)
-    if item then
-        g_game.move(item, { x = 65535, y = slot, z = 0 }, quantidade or 1)
+    if not item then
+        if not avisados[idItem] then
+            avisados[idItem] = true
+            print("[Sets] item " .. idItem .. " nao encontrado nos containers abertos")
+        end
+        return false
     end
+
+    avisados[idItem] = nil
+    g_game.move(item, { x = 65535, y = slot, z = 0 }, quantidade or 1)
+    return true
 end
 
 local function desequiparTudo()
@@ -703,38 +634,40 @@ local function desequiparTudo()
     end
 end
 
+-- um movimento por tick (evita o servidor ignorar por exhaust)
 local function equiparSet(config)
-    moverParaSlot(config[1], getNeck, SlotNeck)
-    moverParaSlot(config[3], getRight, SlotRight)
-    moverParaSlot(config[4], getHead, SlotHead)
-    moverParaSlot(config[5], getBody, SlotBody)
-    moverParaSlot(config[6], getLeg, SlotLeg)
-    moverParaSlot(config[7], getFeet, SlotFeet)
-    moverParaSlot(config[8], getAmmo, SlotAmmo)
-    moverParaSlot(config[10], getFinger, SlotFinger, 1, config[9])
+    local passos = {
+        { config[1], getNeck,  SlotNeck },
+        { config[3], getRight, SlotRight },
+        { config[4], getHead,  SlotHead },
+        { config[5], getBody,  SlotBody },
+        { config[6], getLeg,   SlotLeg },
+        { config[7], getFeet,  SlotFeet },
+        { config[8], getAmmo,  SlotAmmo }
+    }
 
+    for _, p in ipairs(passos) do
+        if moverParaSlot(p[1], p[2], p[3]) then
+            return
+        end
+    end
+
+    if moverParaSlot(config[10], getFinger, SlotFinger, 1, config[9]) then
+        return
+    end
+
+    -- a arma da mao esquerda so e trocada aqui se o OTHER WEAPON estiver desligado
     if not otherWeapon or otherWeapon.isOff() then
         moverParaSlot(config[2], getLeft, SlotLeft)
     end
 end
 
-macro(100, "Romanizord Sets", function()
+local ultimoSetVisual = nil
+
+macro(150, "Romanizord Sets", function()
     if trocarSet and modules.corelib.g_keyboard.isKeyPressed(teclaDesequipar) then
         setAtual = 0
-    elseif setAtual == 2 and (
-        modules.corelib.g_keyboard.isKeyPressed("Up")
-        or modules.corelib.g_keyboard.isKeyPressed("Down")
-        or modules.corelib.g_keyboard.isKeyPressed("Left")
-        or modules.corelib.g_keyboard.isKeyPressed("Right")
-        or modules.corelib.g_keyboard.isKeyPressed("Q")
-        or modules.corelib.g_keyboard.isKeyPressed("W")
-        or modules.corelib.g_keyboard.isKeyPressed("E")
-        or modules.corelib.g_keyboard.isKeyPressed("A")
-        or modules.corelib.g_keyboard.isKeyPressed("S")
-        or modules.corelib.g_keyboard.isKeyPressed("D")
-        or modules.corelib.g_keyboard.isKeyPressed("Z")
-        or modules.corelib.g_keyboard.isKeyPressed("C")
-    ) then
+    elseif setAtual == 2 and algumaTeclaDeMovimento() then
         setAtual = 1
     end
 
@@ -742,7 +675,10 @@ macro(100, "Romanizord Sets", function()
         setAtual = 2
     end
 
-    atualizarCoresSets()
+    if ultimoSetVisual ~= setAtual then
+        ultimoSetVisual = setAtual
+        atualizarCoresSets()
+    end
 
     if setAtual == 0 then
         desequiparTudo()
@@ -755,7 +691,7 @@ macro(100, "Romanizord Sets", function()
     end
 end)
 
-otherWeapon = macro(5, "OTHER WEAPON", function()
+otherWeapon = macro(50, "OTHER WEAPON", function()
     if not g_game.isAttacking() then return end
 
     local alvo = g_game.getAttackingCreature()
@@ -764,6 +700,7 @@ otherWeapon = macro(5, "OTHER WEAPON", function()
     local config = sets[setAtual]
     if not config then return end
 
+    -- perto: arma 2 | longe (>= 2 sqm): arma 11
     local indiceArma = 2
     if distanceFromPlayer(alvo:getPosition()) >= 2 then
         indiceArma = 11
@@ -780,3 +717,125 @@ otherWeapon = macro(5, "OTHER WEAPON", function()
         g_game.move(arma, { x = 65535, y = SlotLeft, z = 0 }, 1)
     end
 end)
+
+
+-- =========================================================
+-- [MACRO] FOLLOW ATTACK (SHUNKA + TELEPORT)
+-- =========================================================
+do
+    local afCharacterName = g_game.getCharacterName()
+    local afIcon
+    local afNextFollow = 0
+    local afNextSpellAttempt = 0
+    local afTeleportDelay = 3000
+    local afShunkaDelay = 10000
+    local afWasOn = nil
+
+    -- cooldowns locais, em ms (o "now" reinicia a cada sessao, entao nao vai no storage)
+    local afCooldowns = { teleport = 0, shunkanido = 0 }
+
+    -- Esta macro SO roda enquanto estiver ligada
+    local afFollowMacro = macro(50, function()
+        if g_game.getChaseMode() ~= 1 then
+            g_game.setChaseMode(1)
+        end
+
+        local target = g_game.getAttackingCreature()
+        if not target or not target:isPlayer() then return end
+
+        local playerPos = player:getPosition()
+        local targetPos = target:getPosition()
+        if not playerPos or not targetPos then return end
+
+        local distance = getDistanceBetween(playerPos, targetPos)
+        if distance > 1 and afNextFollow < now then
+            g_game.follow(target)
+            g_game.attack(target)
+            afNextFollow = now + 300
+        end
+    end)
+
+    afIcon = addIcon(
+        "Attack Follow",
+        { item = 7471, text = "FOLLOW-ATK" },
+        afFollowMacro
+    )
+    afIcon:breakAnchors()
+    afIcon:move(210, 300)
+
+    -- Vigia o liga/desliga. Macro desligada nao executa o proprio callback,
+    -- entao o "desativar" precisa ficar aqui, numa macro que sempre roda.
+    macro(100, function()
+        local on = afFollowMacro.isOn()
+        if on == afWasOn then return end
+
+        local primeiraVez = (afWasOn == nil)
+        afWasOn = on
+
+        if afIcon then
+            afIcon:setColor(on and "#00FF00" or "#FF0000")
+        end
+
+        if not on then
+            g_game.setChaseMode(0)
+            if not primeiraVez then
+                -- para de seguir (tambem solta o alvo atual)
+                g_game.cancelAttackAndFollow()
+            end
+        end
+    end)
+
+    macro(100, function()
+        if not afFollowMacro.isOn() then return end
+        if now < afNextSpellAttempt then return end
+
+        local target = g_game.getAttackingCreature()
+        if not target or not target:isPlayer() then return end
+
+        local playerPos = player:getPosition()
+        local targetPos = target:getPosition()
+        if not playerPos or not targetPos then return end
+
+        local distance = getDistanceBetween(playerPos, targetPos)
+        local teleportOk = afCooldowns.teleport <= now
+        local shunkaOk = afCooldowns.shunkanido <= now
+        local spell
+
+        if distance > 2 and distance < 5 then
+            if teleportOk then spell = "Teleport" end
+        elseif distance >= 5 and distance <= 8 then
+            if shunkaOk then spell = "Shunkanido" end
+        elseif distance > 1 and target:canShoot(15) then
+            local path = findPath(playerPos, targetPos, 15)
+            if not path then
+                if distance < 5 and teleportOk then
+                    spell = "Teleport"
+                elseif distance >= 5 and shunkaOk then
+                    spell = "Shunkanido"
+                end
+            end
+        end
+
+        if not spell then return end
+
+        local tyr = rawget(_G, "tyrBot")
+        if tyr then
+            tyr.comboDelay = now + 300
+        end
+
+        say(spell)
+        afNextSpellAttempt = now + 500
+    end)
+
+    onTalk(function(name, level, mode, text)
+        if mode ~= 44 or name ~= afCharacterName then return end
+
+        text = text:trim():lower()
+        if text == "teleport" then
+            afCooldowns.teleport = now + afTeleportDelay
+        elseif text == "shunkanido" then
+            afCooldowns.shunkanido = now + afShunkaDelay
+        end
+    end)
+end
+-- =========================================================

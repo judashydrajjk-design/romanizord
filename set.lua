@@ -1,3 +1,133 @@
+
+-- ================== BOTAO MOBILE CORREDOR (AO LADO DO S2) ==================
+local CORR_TAMANHO      = 50
+local CORR_ESPACO       = 12
+local CORR_MARGEM_ESQ   = 320 + (CORR_TAMANHO + CORR_ESPACO) * 3 -- FlwATK(258) | F3(320) | F4(382) | S1(444) | S2(506) | CORR(568)
+local CORR_MARGEM_BAIXO = 50
+local CORR_ITEM_ID      = 3080
+
+local corredorAtivo = false
+local corredorWidget = nil
+
+local function setCorredorVisual(ativo)
+    if not corredorWidget then return end
+    local lbl = corredorWidget:recursiveGetChildById("lbl")
+    if lbl then
+        lbl:setColor(ativo and "#00ff00" or "#ffffff")
+    end
+    corredorWidget:setBorderColor(ativo and "#00ff00" or "#ffffff66")
+    corredorWidget:setBorderWidth(ativo and 3 or 2)
+end
+
+local function criarBotaoCorredor()
+    local root = g_ui.getRootWidget()
+    local antigo = root:recursiveGetChildById("romaniCorredor")
+    if antigo then antigo:destroy() end
+
+    local w = g_ui.loadUIFromString([[
+UIItem
+  id: romaniCorredor
+  size: ]] .. CORR_TAMANHO .. " " .. CORR_TAMANHO .. [[
+
+  anchors.left: parent.left
+  anchors.bottom: parent.bottom
+  margin-left: ]] .. CORR_MARGEM_ESQ .. [[
+
+  margin-bottom: ]] .. CORR_MARGEM_BAIXO .. [[
+
+  virtual: true
+  background-color: #00000088
+  border-width: 2
+  border-color: #ffffff66
+  UILabel
+    id: lbl
+    anchors.bottom: parent.bottom
+    anchors.horizontalCenter: parent.horizontalCenter
+    text: CORR
+    color: #ffffff
+    font: verdana-10px-bold
+    phantom: true
+]], root)
+
+    w:setItemId(CORR_ITEM_ID)
+    w:raise()
+
+    w.onMousePress = function()
+        corredorAtivo = true
+        setCorredorVisual(true)
+        return true
+    end
+
+    w.onMouseRelease = function()
+        corredorAtivo = false
+        setCorredorVisual(false)
+        return true
+    end
+
+    corredorWidget = w
+    return w
+end
+
+criarBotaoCorredor()
+-- ===========================================================================
+
+-- Função para pegar a direção atual
+local function actualDirection()
+    local dir = player:getDirection()
+    if dir > 3 then
+        if dir < 6 then
+            return 3  -- Leste
+        else
+            return 1  -- Oeste
+        end
+    else
+        return dir
+    end
+end
+
+-- Função para pegar tile baseado em offset
+local function getCorridorTile(p, dx, dy)
+    return g_map.getTile({x = p.x + dx, y = p.y + dy, z = p.z})
+end
+
+-- Verifica se um tile é livre (sem criaturas + walkable)
+local function isFree(tile)
+    return tile and tile:isWalkable() and not tile:hasCreature()
+end
+
+-- Detecta largura do corredor (1, 2 ou 3 SQMs)
+local function getCorridorTiles(p, dir, dist)
+    if dir == 1 then -- Oeste
+        return {getCorridorTile(p, dist, -1), getCorridorTile(p, dist, 0), getCorridorTile(p, dist, 1)}
+    elseif dir == 3 then -- Leste
+        return {getCorridorTile(p, -dist, -1), getCorridorTile(p, -dist, 0), getCorridorTile(p, -dist, 1)}
+    elseif dir == 2 then -- Norte
+        return {getCorridorTile(p, -1, dist), getCorridorTile(p, 0, dist), getCorridorTile(p, 1, dist)}
+    elseif dir == 0 then -- Sul
+        return {getCorridorTile(p, -1, -dist), getCorridorTile(p, 0, -dist), getCorridorTile(p, 1, -dist)}
+    end
+end
+
+macro(100, function()
+    if not corredorAtivo then return end
+
+    local p = pos()
+    if not p then return end
+
+    local dir = actualDirection()
+
+    for dist = 1, 7 do
+        local tiles = getCorridorTiles(p, dir, dist)
+        if tiles then
+            local middle = tiles[2]
+            if isFree(middle) then
+                useWith(CORR_ITEM_ID, middle:getTopUseThing())
+                break
+            end
+        end
+    end
+end)
+
 setDefaultTab("Romani")
 local positions = {
     { x = 756, y = 1784, z = 10, name = "SAIR Press F3",        key = "F3" },

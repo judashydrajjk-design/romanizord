@@ -47,15 +47,6 @@ carregar("Travel.lua")
 carregar("StackTP.lua")
 
 
--- =====================================================================
--- customdbomobilebyguizin_romani_modular.lua
--- Versao modular e isolada (21 blocos) com abas Cave e Romani
--- =====================================================================
-
-
-
-
-
 
 
 -- =====================================================================

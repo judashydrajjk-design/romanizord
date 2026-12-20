@@ -1,8 +1,8 @@
 
--- ================== BOTAO MOBILE CORREDOR (AO LADO DO S2) ==================
+-- ================== BOTAO MOBILE WALL (AO LADO DO S2) ==================
 local CORR_TAMANHO      = 50
 local CORR_ESPACO       = 12
-local CORR_MARGEM_ESQ   = 320 + (CORR_TAMANHO + CORR_ESPACO) * 3 -- FlwATK(258) | F3(320) | F4(382) | S1(444) | S2(506) | CORR(568)
+local CORR_MARGEM_ESQ   = 320 + (CORR_TAMANHO + CORR_ESPACO) * 4 -- FlwATK(258) | F3(320) | F4(382) | S1(444) | S2(506) | WALL(568)
 local CORR_MARGEM_BAIXO = 50
 local CORR_ITEM_ID      = 3080
 
@@ -43,7 +43,7 @@ UIItem
     id: lbl
     anchors.bottom: parent.bottom
     anchors.horizontalCenter: parent.horizontalCenter
-    text: CORR
+    text: WALL
     color: #ffffff
     font: verdana-10px-bold
     phantom: true
@@ -69,7 +69,7 @@ UIItem
 end
 
 criarBotaoCorredor()
--- ===========================================================================
+-- =======================================================================
 
 -- Função para pegar a direção atual
 local function actualDirection()

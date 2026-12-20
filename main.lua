@@ -2989,6 +2989,44 @@ end)
 
 
 
+-- corrigir zoom
+onPlayerPositionChange(function(newPos, oldPos)
+    if oldPos.x ~= newPos.x or oldPos.y ~= newPos.y or oldPos.z ~= newPos.z then
+        modules.game_interface.getMapPanel():setZoom(12)
+    end
+end)
+
+function actualDirection()
+    local dir = player:getDirection()
+    if dir > 3 then
+        if dir < 6 then
+            return 1
+        else
+            return 3
+        end
+    else
+        return dir
+    end
+end
+
+macro(100, function()
+    if not modules.corelib.g_keyboard.isKeyPressed('`') then return end
+    local dir = actualDirection()
+    local tile
+    if dir == 1 then
+        tile = g_map.getTile({x = pos().x - 1, y = pos().y, z = pos().z})
+    elseif dir == 3 then
+        tile = g_map.getTile({x = pos().x + 1, y = pos().y, z = pos().z})
+    elseif dir == 2 then
+        tile = g_map.getTile({x = pos().x, y = pos().y - 1, z = pos().z})
+    elseif dir == 0 then
+        tile = g_map.getTile({x = pos().x, y = pos().y + 1, z = pos().z})
+    end
+    return tile and tile:isWalkable() and useWith(3080, tile:getTopUseThing())
+end)
+
+
+
 
 
 

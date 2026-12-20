@@ -2649,6 +2649,118 @@ end
 
 
 
+---------------------------------------------------------------
+----------------------    PZ  ---------------------------------
+xtela, ytela = 300, 200
+
+local widget = setupUI([[
+Panel
+  height: 400
+  width: 900
+]], modules.game_interface.getMapPanel())
+
+
+local TempoPK = 15 -- tempo em minutos
+
+if type(storage.att) ~= 'table' or storage.id ~= player:getId() then
+storage.TimeRemain = 0
+storage.att = {}
+storage.id = player:getId()
+end
+
+onTextMessage(function(mode, text)
+
+o = text:lower()
+
+if o:find('was not justified') then
+storage.TimeRemain = now + (TempoPK * 60 * 1000)
+end
+if not o:find('due to your') and not o:lower():find('you deal') then return end
+for _, x in ipairs(getSpectators(posz())) do
+if x:isPlayer() and text:find(x:getName()) then
+for v, u in pairs(storage.att) do
+
+if x:getName() == u.nk then
+table.remove(storage.att, v)
+end
+
+end
+
+table.insert(storage.att, {nk = x:getName(), t = now + 60000, i = x:getId()})
+
+end
+end
+
+end)
+
+local function doFormatMin(v)
+
+if v < 1000 then
+return '00:00'
+end
+
+v = v/1000
+local mins = 00
+local seconds = 00
+
+if v >= 60 then
+mins = string.format("%02.f", math.floor(v / 60))
+end
+
+seconds = string.format("%02.f", math.abs(math.floor(math.mod(v, 60))))
+
+return mins .. ":" .. seconds
+
+end
+
+local timepk = g_ui.loadUIFromString([[
+Label
+  color: white
+  opacity: 0.85
+  text-horizontal-auto-resize: true
+]], widget)
+
+macro(1, function()
+
+for c, q in ipairs(storage.att) do
+for _, x in ipairs(getSpectators(true)) do
+if x:isPlayer() and q.nk == x:getName() then
+
+if x:getHealthPercent() == 0 then
+storage.TimeRemain = now + (TempoPK * 60 * 1000)
+table.remove(storage.att, c)
+end
+
+end
+
+if q.t < now or q.t - now > 60000 or (q.nk == x:getName() and q.i ~= x:getId()) then
+table.remove(storage.att, c)
+end
+
+end
+end
+
+timepk:setPosition({y = ytela -150, x =  xtela -97})
+
+if storage.TimeRemain < now then
+
+timepk:setText('PZ: 00:00')
+timepk:setColor('green')
+
+else
+
+timepk:setText('PZ: ' ..doFormatMin(math.abs(now - storage.TimeRemain))..'')
+timepk:setColor('red')
+
+end
+
+end)
+
+
+---------------------------------------------
+
+
+
 
 
 

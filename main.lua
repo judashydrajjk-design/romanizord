@@ -2761,7 +2761,180 @@ end)
 
 
 
+local afCharacterName = g_game.getCharacterName()
+local afIcon
+local afNextFollow = 0
+local afNextSpellAttempt = 0
+local afTeleportDelay = 3000
 
+storage.cooldowns = storage.cooldowns or {}
+storage.cooldowns[afCharacterName] = storage.cooldowns[afCharacterName] or {}
+
+local afCooldowns = storage.cooldowns[afCharacterName]
+afCooldowns.teleport = afCooldowns.teleport or 0
+afCooldowns.shunkanido = afCooldowns.shunkanido or 0
+
+local afFollowMacro = macro(50, function(self)
+    local enabled = self:isOn()
+
+    if afIcon then
+        afIcon:setColor(enabled and "#00FF00" or "#FF0000")
+    end
+
+    if not enabled then
+        g_game.setChaseMode(0)
+        return
+    end
+
+    g_game.setChaseMode(1)
+
+    local target = g_game.getAttackingCreature()
+    if not target or not target:isPlayer() then return end
+
+    local playerPos = player:getPosition()
+    local targetPos = target:getPosition()
+    if not playerPos or not targetPos then return end
+
+    local distance = getDistanceBetween(playerPos, targetPos)
+    if distance > 1 and afNextFollow < now then
+        g_game.follow(target)
+        g_game.attack(target)
+        afNextFollow = now + 300
+    end
+end)
+
+afIcon = addIcon(
+    "Attack Follow",
+    { item = 7471, text = "FOLLOW-ATK" },
+    afFollowMacro
+)
+afIcon:breakAnchors()
+afIcon:move(210, 300)
+
+macro(100, function()
+    if not afFollowMacro:isOn() then return end
+    if now < afNextSpellAttempt then return end
+
+    local target = g_game.getAttackingCreature()
+    if not target or not target:isPlayer() then return end
+
+    local playerPos = player:getPosition()
+    local targetPos = target:getPosition()
+    if not playerPos or not targetPos then return end
+
+    local distance = getDistanceBetween(playerPos, targetPos)
+    local spell
+
+    if distance > 2 and distance < 5 then
+        if afCooldowns.teleport <= now then
+            spell = "Teleport"
+        end
+    elseif distance >= 5 and distance <= 8 then
+        if afCooldowns.shunkanido <= os.time() then
+            spell = "Shunkanido"
+        end
+    elseif distance > 1 and target:canShoot(15) then
+        local path = findPath(playerPos, targetPos, 15)
+        if not path then
+            if distance < 5 and afCooldowns.teleport <= now then
+                spell = "Teleport"
+            elseif distance >= 5 and afCooldowns.shunkanido <= os.time() then
+                spell = "Shunkanido"
+            end
+        end
+    end
+
+    if not spell then return end
+
+    tyrBot.comboDelay = now + 300
+    say(spell)
+    afNextSpellAttempt = now + 500
+end)
+
+onTalk(function(name, level, mode, text)
+    if mode ~= 44 or name ~= afCharacterName then return end
+
+    text = text:trim():lower()
+
+    if text == "teleport" then
+        afCooldowns.teleport = now + afTeleportDelay
+    elseif text == "shunkanido" then
+        afCooldowns.shunkanido = os.time() + 10
+    end
+end)
+
+
+
+
+
+
+
+
+
+
+
+
+macro(1, 'virar target', function()
+ if not g_game.isAttacking() then return end
+ local tt = g_game.getAttackingCreature()
+ local tx = tt:getPosition().x
+ local ty = tt:getPosition().y
+ local dir = player:getDirection()
+ local tdx = math.abs(tx-pos().x)
+ local tdy = math.abs(ty-pos().y)
+ if (tdy >= 2 and tdx >= 2) or tdx > 7 or tdy > 7 then return end 
+ if tdy >= tdx then
+  if ty > pos().y then
+   if dir ~= 2 then
+    return turn(2)
+   end
+  else
+   if dir ~= 0 then
+    return turn(0)
+   end
+  end
+ else
+  if tx > pos().x then
+   if dir ~= 1 then
+    return turn(1)
+   end
+  else
+   if dir ~= 3 then
+    return turn(3)
+   end
+  end
+ end
+end)
+
+
+
+
+
+
+
+
+-- ATIVAR COMBO LEADER
+
+combomaker = macro(100, 'Combo Leader Romani', function() end)
+
+onTalk(function(name, level, mode, text, channelId, pos)
+
+if combomaker.isOn() then
+
+if getChannel('Last Standing') then
+
+makertarget = tonumber(text:match('%d+'));
+makertarget = getCreatureById(makertarget)
+
+if makertarget and makertarget:getPosition().z == posz() and makertarget ~= g_game.getAttackingCreature() then
+g_game.attack(makertarget)
+end
+
+end
+
+end
+
+end)
 
 
 

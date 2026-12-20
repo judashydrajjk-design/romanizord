@@ -2774,11 +2774,23 @@ local afCooldowns = storage.cooldowns[afCharacterName]
 afCooldowns.teleport = afCooldowns.teleport or 0
 afCooldowns.shunkanido = afCooldowns.shunkanido or 0
 
+-- Alinhado à esquerda do botão warpF3 (mesmas medidas usadas no stack.lua)
+local AF_TAMANHO      = 50
+local AF_ESPACO       = 12
+local AF_MARGEM_ESQ   = 320 - AF_TAMANHO - AF_ESPACO
+local AF_MARGEM_BAIXO = 50
+
 local afFollowMacro = macro(50, function(self)
     local enabled = self:isOn()
 
     if afIcon then
         afIcon:setColor(enabled and "#00FF00" or "#FF0000")
+        local lbl = afIcon.recursiveGetChildById and afIcon:recursiveGetChildById("lbl")
+        if lbl then
+            lbl:setColor(enabled and "#00FF00" or "#FF4444")
+        end
+        afIcon:setBorderColor(enabled and "#00FF00" or "#ffffff66")
+        afIcon:setBorderWidth(enabled and 3 or 2)
     end
 
     if not enabled then
@@ -2803,13 +2815,52 @@ local afFollowMacro = macro(50, function(self)
     end
 end)
 
-afIcon = addIcon(
-    "Attack Follow",
-    { item = 7471, text = "FOLLOW-ATK" },
-    afFollowMacro
-)
-afIcon:breakAnchors()
-afIcon:move(210, 300)
+local function criarIconeFollowAtk()
+    local root = g_ui.getRootWidget()
+    local antigo = root:recursiveGetChildById("romaniFlwAtk")
+    if antigo then antigo:destroy() end
+
+    local w = g_ui.loadUIFromString([[
+UIItem
+  id: romaniFlwAtk
+  size: ]] .. AF_TAMANHO .. " " .. AF_TAMANHO .. [[
+
+  anchors.left: parent.left
+  anchors.bottom: parent.bottom
+  margin-left: ]] .. AF_MARGEM_ESQ .. [[
+
+  margin-bottom: ]] .. AF_MARGEM_BAIXO .. [[
+
+  virtual: true
+  background-color: #00000088
+  border-width: 2
+  border-color: #ffffff66
+  UILabel
+    id: lbl
+    anchors.bottom: parent.bottom
+    anchors.horizontalCenter: parent.horizontalCenter
+    text: FlwATK
+    color: #ff4444
+    font: verdana-10px-bold
+    phantom: true
+]], root)
+
+    w:setItemId(7471)
+    w:raise()
+
+    w.onMousePress = function()
+        if afFollowMacro:isOn() then
+            afFollowMacro:setOff()
+        else
+            afFollowMacro:setOn()
+        end
+        return true
+    end
+
+    return w
+end
+
+afIcon = criarIconeFollowAtk()
 
 macro(100, function()
     if not afFollowMacro:isOn() then return end

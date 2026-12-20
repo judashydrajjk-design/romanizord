@@ -355,59 +355,7 @@ end
 
 
 
--- =====================================================================
--- 18. BUGMAP MOBILE (Isolado)
--- =====================================================================
-do
-  if modules._G.g_app.isMobile() then
-    local pointer, initPos, attempts = nil, nil, 0
-    local keys = { Up={0,-6}, Down={0,6}, Left={-7,0}, Right={7,0} }
-    local function safe(fn) local ok, r = pcall(fn); return ok and r or nil end
 
-    local function setup()
-      local root = g_ui.getRootWidget()
-      if not root then return false end
-      local ptr = root:recursiveGetChildById('pointer')
-      if not ptr then
-        for _, ch in ipairs(root:getChildren()) do
-          local id = ch:getId()
-          if id and id:lower():find('pointer') then ptr = ch; break elseif ch.pointer then ptr = ch.pointer; break end
-        end
-      end
-      if not ptr then return false end
-      pointer = ptr
-      local p, w, h = safe(function() return ptr:getPosition() end), safe(function() return ptr:getWidth() end), safe(function() return ptr:getHeight() end)
-      initPos = (p and w and h and h ~= 0) and { x = p.x / w, y = p.y / h } or { x = safe(function() return ptr:getMarginTop() end) or 0, y = safe(function() return ptr:getMarginLeft() end) or 0 }
-      return true
-    end
-
-    macro(50, function()
-      if not pointer then
-        attempts = attempts + 1
-        if not setup() or attempts > 6 then return end
-        attempts = 0
-      end
-      local pl = g_game.getLocalPlayer()
-      local cur = safe(function() return pointer:getPosition() end)
-      local w, h = safe(function() return pointer:getWidth() end), safe(function() return pointer:getHeight() end)
-      if not pl or not initPos or not cur or not w or not h or h == 0 then return end
-      local dx, dy
-      local diffX, diffY = initPos.x - (cur.x / w), initPos.y - (cur.y / h)
-      if math.abs(diffY) < 0.46 then
-        if diffX > 0 then dx, dy = unpack(keys.Left) elseif diffX < 0 then dx, dy = unpack(keys.Right) else return end
-      elseif math.abs(diffX) < 0.46 then
-        if diffY > 0 then dx, dy = unpack(keys.Up) elseif diffY < 0 then dx, dy = unpack(keys.Down) else return end
-      else return end
-      local pPos = pl:getPosition()
-      local tile = g_map.getTile({ x = pPos.x + dx, y = pPos.y + dy, z = pPos.z })
-      local top = tile and (tile:getTopUseThing() or tile:getTopThing())
-      if not top then return end
-      if top:isMultiUse() then useWith(top, pl) else g_game.use(top) end
-    end)
-  end
-end
-
-os = os or modules.os
 
 -- ============================================================
 -- CONFIGURACAO

@@ -8,7 +8,7 @@ local MARGEM_BAIXO = 50
 local ID_ICONE     = 1949 -- imagem dos botoes de warp
 local CORR_ITEM_ID = 3080
 
--- Slots: WALL(-2) | FlwATK(-1) | F3(0) | F4(1) | S1(2) | S2(3)
+-- Slots: WALL(-2) | (livre -1) | F3(0) | F4(1) | S1(2) | S2(3)
 local function margemSlot(slot)
     return MARGEM_ESQ + (TAMANHO + ESPACO) * slot
 end
@@ -728,25 +728,26 @@ do
     local afNextFollow = 0
     local afNextSpellAttempt = 0
     local afTeleportDelay = 3000
-    local afShunkaDelay = 10000
-    local afWasOn = nil
-
-    -- cooldowns locais, em ms (o "now" reinicia a cada sessao, entao nao vai no storage)
-    local afCooldowns = { teleport = 0, shunkanido = 0 }
-
-    -- Esta macro SO roda enquanto estiver ligada
-    local afFollowMacro = macro(50, function()
-        if g_game.getChaseMode() ~= 1 then
-            g_game.setChaseMode(1)
+    storage.cooldowns = storage.cooldowns or {}
+    storage.cooldowns[afCharacterName] = storage.cooldowns[afCharacterName] or {}
+    local afCooldowns = storage.cooldowns[afCharacterName]
+    afCooldowns.teleport = afCooldowns.teleport or 0
+    afCooldowns.shunkanido = afCooldowns.shunkanido or 0
+    local afFollowMacro = macro(50, function(self)
+        local enabled = self:isOn()
+        if afIcon then
+            afIcon:setColor(enabled and "#00FF00" or "#FF0000")
         end
-
+        if not enabled then
+            g_game.setChaseMode(0)
+            return
+        end
+        g_game.setChaseMode(1)
         local target = g_game.getAttackingCreature()
         if not target or not target:isPlayer() then return end
-
         local playerPos = player:getPosition()
         local targetPos = target:getPosition()
         if not playerPos or not targetPos then return end
-
         local distance = getDistanceBetween(playerPos, targetPos)
         if distance > 1 and afNextFollow < now then
             g_game.follow(target)
@@ -754,7 +755,6 @@ do
             afNextFollow = now + 300
         end
     end)
-
     afIcon = addIcon(
         "Attack Follow",
         { item = 7471, text = "FOLLOW-ATK" },
@@ -762,79 +762,48 @@ do
     )
     afIcon:breakAnchors()
     afIcon:move(210, 300)
-
-    -- Vigia o liga/desliga. Macro desligada nao executa o proprio callback,
-    -- entao o "desativar" precisa ficar aqui, numa macro que sempre roda.
     macro(100, function()
-        local on = afFollowMacro.isOn()
-        if on == afWasOn then return end
-
-        local primeiraVez = (afWasOn == nil)
-        afWasOn = on
-
-        if afIcon then
-            afIcon:setColor(on and "#00FF00" or "#FF0000")
-        end
-
-        if not on then
-            g_game.setChaseMode(0)
-            if not primeiraVez then
-                -- para de seguir (tambem solta o alvo atual)
-                g_game.cancelAttackAndFollow()
-            end
-        end
-    end)
-
-    macro(100, function()
-        if not afFollowMacro.isOn() then return end
+        if not afFollowMacro:isOn() then return end
         if now < afNextSpellAttempt then return end
-
         local target = g_game.getAttackingCreature()
         if not target or not target:isPlayer() then return end
-
         local playerPos = player:getPosition()
         local targetPos = target:getPosition()
         if not playerPos or not targetPos then return end
-
         local distance = getDistanceBetween(playerPos, targetPos)
-        local teleportOk = afCooldowns.teleport <= now
-        local shunkaOk = afCooldowns.shunkanido <= now
         local spell
-
         if distance > 2 and distance < 5 then
-            if teleportOk then spell = "Teleport" end
+            if afCooldowns.teleport <= now then
+                spell = "Teleport"
+            end
         elseif distance >= 5 and distance <= 8 then
-            if shunkaOk then spell = "Shunkanido" end
+            if afCooldowns.shunkanido <= os.time() then
+                spell = "Shunkanido"
+            end
         elseif distance > 1 and target:canShoot(15) then
             local path = findPath(playerPos, targetPos, 15)
             if not path then
-                if distance < 5 and teleportOk then
+                if distance < 5 and afCooldowns.teleport <= now then
                     spell = "Teleport"
-                elseif distance >= 5 and shunkaOk then
+                elseif distance >= 5 and afCooldowns.shunkanido <= os.time() then
                     spell = "Shunkanido"
                 end
             end
         end
-
         if not spell then return end
-
-        local tyr = rawget(_G, "tyrBot")
-        if tyr then
-            tyr.comboDelay = now + 300
+        if tyrBot then
+            tyrBot.comboDelay = now + 300
         end
-
         say(spell)
         afNextSpellAttempt = now + 500
     end)
-
     onTalk(function(name, level, mode, text)
         if mode ~= 44 or name ~= afCharacterName then return end
-
         text = text:trim():lower()
         if text == "teleport" then
             afCooldowns.teleport = now + afTeleportDelay
         elseif text == "shunkanido" then
-            afCooldowns.shunkanido = now + afShunkaDelay
+            afCooldowns.shunkanido = os.time() + 10
         end
     end)
 end

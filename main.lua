@@ -44,7 +44,6 @@ local function carregar(arquivo)
 end
 
 carregar("Travel.lua")
-carregar("StackTP.lua")
 carregar("warp.lua")
 carregar("stack.lua")
 carregar("set.lua")

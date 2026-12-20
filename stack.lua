@@ -134,3 +134,73 @@
 	  end
 	  setStacking(false);
   end)
+
+
+-- Macro Mobile F2
+macro(50, function()
+    if not modules.corelib.g_keyboard.isKeyPressed("F2") then return end
+
+    local playerPos = pos()
+    local spectators = getSpectators(playerPos.z)
+    local closest = nil
+    local minDist = 100
+
+    for _, c in ipairs(spectators) do
+        if c:isMonster() or c:getEmblem() == 1 then
+            local cPos = c:getPosition()
+            local d = getDistanceBetween(playerPos, cPos)
+            if d < minDist then
+                minDist = d
+                closest = c
+            end
+        end
+    end
+
+    StackToMonster(closest)
+end)
+
+-- Atualiza vocação do player
+onTextMessage(function(mode, text)
+    if text:starts("You see yourself.") then
+        text = text:split(" ")
+        local vocation = {}
+        local start_found = false
+        for index = 1, table.size(text) do
+            local word = text[index]
+            if start_found then
+                if word == "and" then break end
+                table.insert(vocation, word)
+                if word:find("%.") then
+                    vocation[#vocation] = word:sub(1, -2)
+                    break
+                end
+            elseif word == "are" then
+                start_found = true
+            end
+        end
+        vocation = table.concat(vocation, " ")
+        current_vocation = vocation
+    end
+end)
+
+-- Adiciona spells extras por vocação
+macro(1, function(self)
+    if not current_vocation then return end
+    if current_vocation == "Paikuhan" then
+        table.insert(stackSpells, 1, {
+            name="Blazing Zephyr",
+            cooldown=2,
+            mlevel=140,
+            level=400
+        })
+    elseif current_vocation == "Hitto" then
+        table.insert(stackSpells, 1, {
+            name="Time Skip Vital Point Attack",
+            cooldown=7,
+            mlevel=100,
+            level=200
+        })
+    end
+    self:setOff()
+end)
+

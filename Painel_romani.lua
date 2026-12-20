@@ -45,7 +45,6 @@ end
 carregar("Tools.lua")
 carregar("Travel.lua")
 carregar("StackTP.lua")
-carregar("transformar.lua")
 
 
 -- =====================================================================

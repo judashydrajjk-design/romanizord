@@ -43,7 +43,6 @@ local function carregar(arquivo)
   end)
 end
 
-carregar("Tools.lua")
 carregar("Travel.lua")
 carregar("StackTP.lua")
 

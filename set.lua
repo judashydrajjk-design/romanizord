@@ -8,7 +8,7 @@ local MARGEM_BAIXO = 50
 local ID_ICONE     = 1949 -- imagem dos botoes de warp
 local CORR_ITEM_ID = 3080
 
--- Slots: WALL(-2) | (livre -1) | F3(0) | F4(1) | S1(2) | S2(3)
+-- Slots: WALL(-2) | ENEMY(-1) | F3(0) | F4(1) | S1(2) | S2(3)
 local function margemSlot(slot)
     return MARGEM_ESQ + (TAMANHO + ESPACO) * slot
 end
@@ -111,6 +111,67 @@ macro(100, function()
         end
     end
 end)
+
+-- ================== BOTAO ENEMY (TARGET NO PLAYER COM MENOS HP) ==================
+local ENEMY_ITEM_ID = 3155 -- icone do botao (troque pelo id que preferir)
+
+-- aliado = voce, party, guild (emblema verde) ou friend do vBot (emblema azul e atacado)
+local function isAliado(c)
+    if c:isLocalPlayer() then return true end
+    if c.isPartyMember and c:isPartyMember() then return true end
+
+    local emblema = c.getEmblem and c:getEmblem() or 0
+    if emblema == 1 then return true end
+
+    if isFriend then
+        local ok, friend = pcall(isFriend, c:getName())
+        if ok and friend then return true end
+    end
+
+    return false
+end
+
+local function getInimigoMenorHp()
+    local melhor, melhorHp, melhorDist
+    local meuPos = player:getPosition()
+
+    for _, c in ipairs(getSpectators()) do
+        if c:isPlayer() and not isAliado(c) then
+            local hp = c:getHealthPercent()
+            if hp > 0 then
+                local dist = getDistanceBetween(meuPos, c:getPosition())
+                -- menor HP; empate: o mais perto
+                if not melhor or hp < melhorHp or (hp == melhorHp and dist < melhorDist) then
+                    melhor, melhorHp, melhorDist = c, hp, dist
+                end
+            end
+        end
+    end
+
+    return melhor
+end
+
+local enemyWidget = criarBotao("romaniEnemy", "ENEMY", ENEMY_ITEM_ID, -1, "verdana-10px-bold")
+
+enemyWidget.onMousePress = function(widget)
+    setVisualBotao(widget, true)
+
+    local alvo = getInimigoMenorHp()
+    if alvo then
+        if g_game.getAttackingCreature() ~= alvo then
+            g_game.attack(alvo)
+        end
+    else
+        print("[Enemy] nenhum player inimigo na tela")
+    end
+
+    return true
+end
+
+enemyWidget.onMouseRelease = function(widget)
+    setVisualBotao(widget, false)
+    return true
+end
 
 -- ================== POSICOES DOS WARPS ==================
 local positions = {
@@ -717,94 +778,3 @@ otherWeapon = macro(50, "OTHER WEAPON", function()
         g_game.move(arma, { x = 65535, y = SlotLeft, z = 0 }, 1)
     end
 end)
-
-
--- =========================================================
--- [MACRO] FOLLOW ATTACK (SHUNKA + TELEPORT)
--- =========================================================
-do
-    local afCharacterName = g_game.getCharacterName()
-    local afIcon
-    local afNextFollow = 0
-    local afNextSpellAttempt = 0
-    local afTeleportDelay = 3000
-    storage.cooldowns = storage.cooldowns or {}
-    storage.cooldowns[afCharacterName] = storage.cooldowns[afCharacterName] or {}
-    local afCooldowns = storage.cooldowns[afCharacterName]
-    afCooldowns.teleport = afCooldowns.teleport or 0
-    afCooldowns.shunkanido = afCooldowns.shunkanido or 0
-    local afFollowMacro = macro(50, function(self)
-        local enabled = self:isOn()
-        if afIcon then
-            afIcon:setColor(enabled and "#00FF00" or "#FF0000")
-        end
-        if not enabled then
-            g_game.setChaseMode(0)
-            return
-        end
-        g_game.setChaseMode(1)
-        local target = g_game.getAttackingCreature()
-        if not target or not target:isPlayer() then return end
-        local playerPos = player:getPosition()
-        local targetPos = target:getPosition()
-        if not playerPos or not targetPos then return end
-        local distance = getDistanceBetween(playerPos, targetPos)
-        if distance > 1 and afNextFollow < now then
-            g_game.follow(target)
-            g_game.attack(target)
-            afNextFollow = now + 300
-        end
-    end)
-    afIcon = addIcon(
-        "Attack Follow",
-        { item = 7471, text = "FOLLOW-ATK" },
-        afFollowMacro
-    )
-    afIcon:breakAnchors()
-    afIcon:move(210, 300)
-    macro(100, function()
-        if not afFollowMacro:isOn() then return end
-        if now < afNextSpellAttempt then return end
-        local target = g_game.getAttackingCreature()
-        if not target or not target:isPlayer() then return end
-        local playerPos = player:getPosition()
-        local targetPos = target:getPosition()
-        if not playerPos or not targetPos then return end
-        local distance = getDistanceBetween(playerPos, targetPos)
-        local spell
-        if distance > 2 and distance < 5 then
-            if afCooldowns.teleport <= now then
-                spell = "Teleport"
-            end
-        elseif distance >= 5 and distance <= 8 then
-            if afCooldowns.shunkanido <= os.time() then
-                spell = "Shunkanido"
-            end
-        elseif distance > 1 and target:canShoot(15) then
-            local path = findPath(playerPos, targetPos, 15)
-            if not path then
-                if distance < 5 and afCooldowns.teleport <= now then
-                    spell = "Teleport"
-                elseif distance >= 5 and afCooldowns.shunkanido <= os.time() then
-                    spell = "Shunkanido"
-                end
-            end
-        end
-        if not spell then return end
-        if tyrBot then
-            tyrBot.comboDelay = now + 300
-        end
-        say(spell)
-        afNextSpellAttempt = now + 500
-    end)
-    onTalk(function(name, level, mode, text)
-        if mode ~= 44 or name ~= afCharacterName then return end
-        text = text:trim():lower()
-        if text == "teleport" then
-            afCooldowns.teleport = now + afTeleportDelay
-        elseif text == "shunkanido" then
-            afCooldowns.shunkanido = os.time() + 10
-        end
-    end)
-end
--- =========================================================

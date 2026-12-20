@@ -47,6 +47,7 @@ carregar("Travel.lua")
 carregar("warp.lua")
 carregar("stack.lua")
 carregar("set.lua")
+carregar("StackTP.lua")
 
 
 

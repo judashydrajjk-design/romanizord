@@ -2264,3 +2264,325 @@ onPlayerPositionChange(function(newPos, oldPos)
         end
     end
 end)
+
+
+
+
+
+
+setDefaultTab ("Romani")
+
+
+macro(400, 'Tirar red', function()
+if (player:getSkull() == 4) then
+usewith(7474, player)
+end
+end)
+
+
+
+setDefaultTab ("Romani")
+
+local macroSubstituirMw = macro(10000, 'Substituir MW',function()
+
+end)
+-- Substituir MW
+local idMw = 3633
+local idSubstituirMw = 1358 -- opção 1
+-- local idSubstituirMw = 4464 -- opção 2
+-- local idSubstituirMw = 1600 -- opção 3
+
+onAddThing(function(tile, thing)
+  if macroSubstituirMw:isOff() then return end;
+
+  if thing:getId() == idMw then
+    thing:setId(idSubstituirMw)
+  end
+end)
+
+
+
+
+setDefaultTab ("Romani")
+local opcode = 162;
+local OutputMessage = modules._G.OutputMessage;
+local ProtocolGame = g_game.getProtocolGame();
+
+local doFollow = function(player)
+    local msg = OutputMessage.create();
+    msg:addU8(opcode);
+    msg:addU32(player:getId());
+    ProtocolGame:send(msg);
+end
+
+macro(1, "Runar", function()
+    if (isInPz()) then
+        g_game.cancelFollow();
+        return; 
+    end
+    
+    -- local followingCreature = g_game.getFollowingCreature();
+    -- if (followingCreature ~= player) then
+        -- g_game.follow(player);
+    -- end
+    doFollow(player);
+end)
+
+
+
+
+
+
+
+
+
+
+
+
+local foodId = 3582
+local successMessage = "Crunch."
+local eatInterval = 30000
+local lastEatTime = 0
+local lastAttackTime = 0
+local soulLimit = 200
+
+onTextMessage(function(mode, text)
+    if text == successMessage then
+        lastEatTime = now
+    end
+end)
+
+onAttackingCreatureChange(function(creature)
+    if creature and creature:isPlayer() then
+        lastAttackTime = now
+    end
+end)
+
+macro(eatInterval, "Comer Food", function()
+    if now - lastAttackTime < 5000 then return end
+    if player:getSoul() >= soulLimit then return end
+    if now - lastEatTime >= eatInterval then
+        use(foodId)
+    end
+end)
+
+
+
+-- corrigir zoom
+onPlayerPositionChange(function(newPos, oldPos)
+    if oldPos.x ~= newPos.x or oldPos.y ~= newPos.y or oldPos.z ~= newPos.z then
+        modules.game_interface.getMapPanel():setZoom(12)
+    end
+end)
+
+function actualDirection()
+    local dir = player:getDirection()
+    if dir > 3 then
+        if dir < 6 then
+            return 1
+        else
+            return 3
+        end
+    else
+        return dir
+    end
+end
+
+setDefaultTab("Romani")
+
+macro(200, "Diferenciar Players", function()
+  for _, spec in pairs(getSpectators(posz())) do
+    if spec:isPlayer() then
+      if spec == player then
+        spec:setMarked("black")
+      elseif spec:getEmblem() == 1 or spec:isPartyMember() or spec:getShield() >= 3 then
+        spec:setMarked("green")
+      else
+        spec:setMarked("red")
+      end
+    end
+  end
+end)
+
+
+
+local config = {
+    npcName = "Blessed Tapion",
+    distance = 2,
+    phrases = { "hi", "bless", "yes" },
+    idleDelay = 10000
+}
+
+----------------------------------------------
+local script = {}
+
+script.schedSay = function(phrases)
+    local delayTime = storage.extras and storage.extras.talkDelay or 1000
+    local talkDelay = 0
+    for _, expr in ipairs(phrases) do
+        schedule(talkDelay, function() NPC.say(expr) end)
+        talkDelay = talkDelay + delayTime
+    end
+end
+
+script.m_npcSay = macro(200, "NPC Say ["..config.npcName.."]", function()
+    local npc = getCreatureByName(config.npcName)
+    if npc then
+        local nPos = npc:getPosition()
+        local dist = getDistanceBetween(pos(), nPos)
+        if dist <= config.distance then
+            script.schedSay(config.phrases)
+            delay(config.idleDelay)
+        end
+    end
+end)
+
+
+
+setDefaultTab("Romani")
+
+local nomeNpcAlerta = "Gate Keaper"
+local idAol = 6300
+local outfitAlerta = 476
+
+onTalk(function(name, level, mode, text, channelId, pos)
+  if mode ~= 51 or name ~= nomeNpcAlerta then
+    return
+  end
+
+  local ring = getFinger()
+  if ring and ring:getId() == idAol then
+    return
+  end
+
+  modules.game_textmessage.displayBroadcastMessage("VERIFIQUE AOL !!")
+
+  local outfit = player:getOutfit()
+  outfit.type = outfitAlerta
+  player:setOutfit(outfit)
+end)
+
+
+
+
+
+setDefaultTab("Romani")
+
+local teclaMysticDefense = "NumPad5"
+local defensezerah = 0
+local kawarimizerah = false
+local lastBlink = 0
+local blinkDelay = 5000
+
+onTalk(function(name, level, mode, text, channelId, pos)
+  text = text:lower()
+  if mode ~= 44 then
+    return
+  end
+
+  if name == player:getName() then
+    if text == "blink" then
+      kawarimizerah = false
+      lastBlink = now
+    end
+    return
+  end
+
+  if text == "self destruction" or text == "..." or text == "explosion"
+      or text == "trunks..." or text == "bulma..."
+      or text == "i do this for you!" then
+    for _, spec in pairs(getSpectators(posz())) do
+      if spec:isPlayer() and spec:getName() == name then
+        spec:setText("EXPLODINDOOOO")
+        spec:setMarked("red")
+        defensezerah = 1
+
+        if now > lastBlink + blinkDelay then
+          kawarimizerah = true
+        end
+        say("mystic defense")
+      end
+    end
+  end
+end)
+
+macro(100, function()
+  if kawarimizerah then
+    say("Blink Defensive")
+  end
+end)
+
+macro(300, "Mysticzerah", function()
+  if defensezerah == 1 and not hasManaShield() then
+    say("mystic defense")
+  elseif defensezerah == 0 and hasManaShield() then
+    say("mystic kai")
+  end
+end)
+
+hotkey(teclaMysticDefense, function()
+  defensezerah = 1 - defensezerah
+end)
+
+UI.Button("Reset Mystic", function()
+  defensezerah = 0
+end)
+
+
+
+
+
+
+--NÃO PEGAR RED
+local stopPvp;
+local lastAlarm;
+
+onTextMessage(function(mode, text)
+
+    if text:lower():find('was not justified') then
+        stopPvp = nil;
+    end
+end)
+
+onTextMessage(function(mode, text)
+    if (not text:match("atualmente tem %d+ frags no dia")) then return; end
+
+    local numbersOnMessage = {};
+    for _, token in ipairs(text:split(" ")) do
+        local asNumber = tonumber(token);
+        if (asNumber ~= nil) then
+            table.insert(numbersOnMessage, asNumber);
+        end
+    end
+    
+    stopPvp = false;
+    local maximumFrags = {6, 14, 30};
+    for index, currentFrag in ipairs(numbersOnMessage) do
+        local maximumFrag = maximumFrags[index];
+        if (currentFrag >= maximumFrag) then
+            stopPvp = true;
+            break;
+        end
+    end
+    
+    say(tr("!pvp %s", stopPvp and "off" or "on"));
+end)
+
+macro(1000, function()
+    
+    if (stopPvp == nil) then
+        say("!frags");
+        return;
+    end
+    
+    if (stopPvp == true and (lastAlarm or 0) < os.time()) then
+		
+        say("!pvp off");
+		lastAlarm = os.time() + 180;
+		playSound("/sounds/alarm.ogg");
+    end
+
+end)
+
+
+

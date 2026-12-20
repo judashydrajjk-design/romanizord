@@ -8,7 +8,7 @@ local MARGEM_BAIXO = 50
 local ID_ICONE     = 1949 -- imagem dos botoes de warp
 local CORR_ITEM_ID = 3080
 
--- Slots: WALL(-2) | ENEMY(-1) | F3(0) | F4(1) | S1(2) | S2(3)
+-- Slots: ENEMY(-1) | F3(0) | F4(1) | S1(2) | S2(3) | WALL(4)
 local function margemSlot(slot)
     return MARGEM_ESQ + (TAMANHO + ESPACO) * slot
 end
@@ -55,7 +55,7 @@ end
 
 -- ================== BOTAO WALL (CORREDOR) ==================
 local corredorAtivo = false
-local corredorWidget = criarBotao("romaniCorredor", "WALL", CORR_ITEM_ID, -2, "verdana-10px-bold")
+local corredorWidget = criarBotao("romaniCorredor", "WALL", CORR_ITEM_ID, 4, "verdana-10px-bold")
 
 corredorWidget.onMousePress = function(widget)
     corredorAtivo = true

@@ -626,8 +626,8 @@ local sets = {
         7929, -- 2  MAO ESQ.
         7915, -- 3  MAO DIR.
         7924, -- 4  HELMET
-        7925, 7913, -- 5  ARMOR
-        7947, 7916, -- 6  LEGS
+        7925, -- 5  ARMOR
+        7947, -- 6  LEGS
         7926, -- 7  BOOTS
         3062, -- 8  SLOT ABAIXO DA MAO DIREITA
         6300, -- 9  ID DO RING EQUIPADO

@@ -174,7 +174,7 @@ enemyWidget.onMouseRelease = function(widget)
 end
 
 -- ================== BOTAO ESC (CANCELA TARGET ENQUANTO PRESSIONADO) ==================
-local ESC_ITEM_ID = 3031 -- icone do botao (troque pelo id que preferir)
+local ESC_ITEM_ID = 3165 -- icone do botao (troque pelo id que preferir)
 local escAtivo = false
 
 local function temAlvo()

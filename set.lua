@@ -55,7 +55,7 @@ end
 
 -- ================== BOTAO WALL (CORREDOR) ==================
 local corredorAtivo = false
-local corredorWidget = criarBotao("romaniCorredor", "WALL", CORR_ITEM_ID, 4, "verdana-10px-bold")
+local corredorWidget = criarBotao("romaniCorredor", "WALL", CORR_ITEM_ID, 4, "verdana-11px-rounded")
 
 corredorWidget.onMousePress = function(widget)
     corredorAtivo = true
@@ -151,7 +151,7 @@ local function getInimigoMenorHp()
     return melhor
 end
 
-local enemyWidget = criarBotao("romaniEnemy", "ENEMY", ENEMY_ITEM_ID, -1, "verdana-10px-bold")
+local enemyWidget = criarBotao("romaniEnemy", "ENEMY", ENEMY_ITEM_ID, -1, "verdana-11px-rounded")
 
 enemyWidget.onMousePress = function(widget)
     setVisualBotao(widget, true)
@@ -174,7 +174,7 @@ enemyWidget.onMouseRelease = function(widget)
 end
 
 -- ================== BOTAO ESC (CANCELA TARGET ENQUANTO PRESSIONADO) ==================
-local ESC_ITEM_ID = 3165 -- icone do botao (troque pelo id que preferir)
+local ESC_ITEM_ID = 3031 -- icone do botao (troque pelo id que preferir)
 local escAtivo = false
 
 local function temAlvo()
@@ -182,7 +182,7 @@ local function temAlvo()
     return g_game.getFollowingCreature and g_game.getFollowingCreature() ~= nil
 end
 
-local escWidget = criarBotao("romaniEsc", "ESC", ESC_ITEM_ID, 5, "verdana-10px-bold")
+local escWidget = criarBotao("romaniEsc", "ESC", ESC_ITEM_ID, 5, "verdana-11px-rounded")
 
 escWidget.onMousePress = function(widget)
     escAtivo = true
@@ -282,7 +282,7 @@ local function atualizarCoresSets()
 end
 
 local function criarBotaoSet(numero, texto, itemId, slot)
-    local w = criarBotao("romaniSet" .. numero, texto, itemId, slot, "verdana-10px-bold")
+    local w = criarBotao("romaniSet" .. numero, texto, itemId, slot, "verdana-11px-rounded")
 
     w.onMousePress = function()
         if trocarSet then

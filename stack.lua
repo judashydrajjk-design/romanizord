@@ -142,7 +142,7 @@ function StackToMonster(target)
         local spellToUse = stackSpells[#stackSpells] and stackSpells[#stackSpells].name or "Teleport";
 
         for _, spell in ipairs(stackSpells) do
-            if (distance >= spell.distance) then
+            if (distance >= (spell.distance or 8)) then
                 spellToUse = spell.name;
                 break;
             end
@@ -224,12 +224,12 @@ onTextMessage(function(mode, text)
 end)
 
 -- Adiciona spells extras por vocação
-macro(1, function(self)
+macro(100, function(self)
     if not current_vocation then return end
     if current_vocation == "Paikuhan" then
-        table.insert(stackSpells, 1, { name = "Blazing Zephyr", cooldown = 2, mlevel = 140, level = 400 })
+        table.insert(stackSpells, 1, { name = "Blazing Zephyr", cooldown = 2, distance = 8, mlevel = 140, level = 400 })
     elseif current_vocation == "Hitto" then
-        table.insert(stackSpells, 1, { name = "Time Skip Vital Point Attack", cooldown = 7, mlevel = 100, level = 200 })
+        table.insert(stackSpells, 1, { name = "Time Skip Vital Point Attack", cooldown = 7, distance = 8, mlevel = 100, level = 200 })
     end
     self:setOff()
 end)

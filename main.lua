@@ -2660,58 +2660,40 @@ Panel
   width: 900
 ]], modules.game_interface.getMapPanel())
 
-
 local TempoPK = 15 -- tempo em minutos
 
-if type(storage.att) ~= 'table' or storage.id ~= player:getId() then
-storage.TimeRemain = 0
-storage.att = {}
-storage.id = player:getId()
+-- guarda o fim do PK em os.time() (segundos), que continua valendo depois de relogar
+if storage.pkId ~= player:getId() then
+    storage.pkId = player:getId()
+    storage.pkEnd = 0
 end
+
+-- players que voce atacou (so em memoria, usa "now")
+local atacados = {}
 
 onTextMessage(function(mode, text)
+    local o = text:lower()
 
-o = text:lower()
+    if o:find('was not justified') then
+        storage.pkEnd = os.time() + (TempoPK * 60)
+    end
 
-if o:find('was not justified') then
-storage.TimeRemain = now + (TempoPK * 60 * 1000)
-end
-if not o:find('due to your') and not o:lower():find('you deal') then return end
-for _, x in ipairs(getSpectators(posz())) do
-if x:isPlayer() and text:find(x:getName()) then
-for v, u in pairs(storage.att) do
+    if not o:find('due to your') and not o:find('you deal') then
+        return
+    end
 
-if x:getName() == u.nk then
-table.remove(storage.att, v)
-end
-
-end
-
-table.insert(storage.att, {nk = x:getName(), t = now + 60000, i = x:getId()})
-
-end
-end
-
+    for _, x in ipairs(getSpectators(posz())) do
+        if x:isPlayer() and text:find(x:getName(), 1, true) then
+            atacados[x:getName()] = { t = now + 60000, i = x:getId() }
+        end
+    end
 end)
 
-local function doFormatMin(v)
-
-if v < 1000 then
-return '00:00'
-end
-
-v = v/1000
-local mins = 00
-local seconds = 00
-
-if v >= 60 then
-mins = string.format("%02.f", math.floor(v / 60))
-end
-
-seconds = string.format("%02.f", math.abs(math.floor(math.mod(v, 60))))
-
-return mins .. ":" .. seconds
-
+local function doFormatMin(segundos)
+    if segundos <= 0 then
+        return '00:00'
+    end
+    return string.format("%02d:%02d", math.floor(segundos / 60), segundos % 60)
 end
 
 local timepk = g_ui.loadUIFromString([[
@@ -2721,42 +2703,39 @@ Label
   text-horizontal-auto-resize: true
 ]], widget)
 
-macro(1, function()
+macro(100, function()
+    local specs = getSpectators(true)
 
-for c, q in ipairs(storage.att) do
-for _, x in ipairs(getSpectators(true)) do
-if x:isPlayer() and q.nk == x:getName() then
+    for nome, q in pairs(atacados) do
+        if q.t < now then
+            atacados[nome] = nil
+        else
+            for _, x in ipairs(specs) do
+                if x:isPlayer() and x:getName() == nome then
+                    if x:getId() ~= q.i then
+                        atacados[nome] = nil
+                    elseif x:getHealthPercent() == 0 then
+                        -- matou o player: reinicia o tempo de PK
+                        storage.pkEnd = os.time() + (TempoPK * 60)
+                        atacados[nome] = nil
+                    end
+                    break
+                end
+            end
+        end
+    end
 
-if x:getHealthPercent() == 0 then
-storage.TimeRemain = now + (TempoPK * 60 * 1000)
-table.remove(storage.att, c)
-end
+    timepk:setPosition({ y = ytela - 150, x = xtela - 97 })
 
-end
-
-if q.t < now or q.t - now > 60000 or (q.nk == x:getName() and q.i ~= x:getId()) then
-table.remove(storage.att, c)
-end
-
-end
-end
-
-timepk:setPosition({y = ytela -150, x =  xtela -97})
-
-if storage.TimeRemain < now then
-
-timepk:setText('PZ: 00:00')
-timepk:setColor('green')
-
-else
-
-timepk:setText('PZ: ' ..doFormatMin(math.abs(now - storage.TimeRemain))..'')
-timepk:setColor('red')
-
-end
-
+    local restante = storage.pkEnd - os.time()
+    if restante <= 0 then
+        timepk:setText('PZ: 00:00')
+        timepk:setColor('green')
+    else
+        timepk:setText('PZ: ' .. doFormatMin(restante))
+        timepk:setColor('red')
+    end
 end)
-
 
 ---------------------------------------------
 

@@ -8,7 +8,7 @@ local MARGEM_BAIXO = 50
 local ID_ICONE     = 1949 -- imagem dos botoes de warp
 local CORR_ITEM_ID = 3080
 
--- Slots: ENEMY(-1) | F3(0) | F4(1) | S1(2) | S2(3) | WALL(4)
+-- Slots: ENEMY(-1) | F3(0) | F4(1) | S1(2) | S2(3) | WALL(4) | ESC(5)
 local function margemSlot(slot)
     return MARGEM_ESQ + (TAMANHO + ESPACO) * slot
 end
@@ -172,6 +172,37 @@ enemyWidget.onMouseRelease = function(widget)
     setVisualBotao(widget, false)
     return true
 end
+
+-- ================== BOTAO ESC (CANCELA TARGET ENQUANTO PRESSIONADO) ==================
+local ESC_ITEM_ID = 3031 -- icone do botao (troque pelo id que preferir)
+local escAtivo = false
+
+local function temAlvo()
+    if g_game.getAttackingCreature() then return true end
+    return g_game.getFollowingCreature and g_game.getFollowingCreature() ~= nil
+end
+
+local escWidget = criarBotao("romaniEsc", "ESC", ESC_ITEM_ID, 5, "verdana-10px-bold")
+
+escWidget.onMousePress = function(widget)
+    escAtivo = true
+    setVisualBotao(widget, true)
+    g_game.cancelAttackAndFollow() -- age na hora, sem esperar o macro
+    return true
+end
+
+escWidget.onMouseRelease = function(widget)
+    escAtivo = false
+    setVisualBotao(widget, false)
+    return true
+end
+
+-- enquanto estiver segurando, nao deixa nenhum alvo (monstro ou player) ficar
+macro(50, function()
+    if escAtivo and temAlvo() then
+        g_game.cancelAttackAndFollow()
+    end
+end)
 
 -- ================== POSICOES DOS WARPS ==================
 local positions = {
@@ -872,4 +903,3 @@ do
     end)
 end
 -- =========================================================
-
